@@ -140,7 +140,7 @@
     <input type="number" id="hrMax" min="120" max="230" value="188">
     <span>Die Zonen rechnen mit Prozent des Maximalpulses.</span>
   </div>
-  <p class="note" id="hint">Schalte am Laufband Bluetooth ein und starte ein Training. Das Laufband verbindet sich meist nur mit einem Gerät gleichzeitig.</p>
+  <p class="note" id="hint">Schließe vorher Zwift und andere Apps ganz. Tippe auf Laufband verbinden und wähle das Laufband aus der Liste. Das Laufband verbindet sich meist nur mit einem Gerät gleichzeitig.</p>
 </main>
 
 <script>
@@ -316,35 +316,67 @@
     render();
   }
 
+  var OPT = [0x1826, 0x180D, 0x1814, 0x1818, 0x1816, 0x180A, 0x180F];
+  function shortUuid(u) { return String(u).replace(/-0000-1000-8000-00805f9b34fb$/i, '').replace(/^0000/, '').toUpperCase(); }
+
+  function parseRsc(dv) {
+    var flags = dv.getUint8(0), o = 1;
+    s.speed = dv.getUint16(o, true) / 256 * 3.6; o += 3;
+    if (flags & 1) o += 2;
+    if (flags & 2) { deviceDist = true; s.dist = dv.getUint32(o, true) / 10; o += 4; }
+    ensureStarted();
+    render();
+  }
+
   async function connect(kind) {
     if (!navigator.bluetooth) { $('btWarn').hidden = false; return; }
     stopDemo();
     try {
       var opts = kind === 'tread'
-        ? { filters: [{ services: [0x1826] }], optionalServices: [0x180D] }
+        ? { acceptAllDevices: true, optionalServices: OPT }
         : { filters: [{ services: [0x180D] }] };
       var dev = await navigator.bluetooth.requestDevice(opts);
       setStatus('off', 'Verbinde …');
       dev.addEventListener('gattserverdisconnected', function () { setStatus('off', 'Verbindung getrennt'); });
       var srv = await dev.gatt.connect();
-      var ch;
+      var ch = null, mode = '';
+      var name = dev.name || 'Gerät';
       if (kind === 'tread') {
-        var svc = await srv.getPrimaryService(0x1826);
-        ch = await svc.getCharacteristic(0x2ACD);
-        ch.addEventListener('characteristicvaluechanged', function (e) { parseTreadmill(e.target.value); });
-        setStatus('live', 'Laufband: ' + (dev.name || 'verbunden'));
+        var svcs = [];
+        try { svcs = await srv.getPrimaryServices(); } catch (e) { svcs = []; }
+        var found = svcs.map(function (x) { return shortUuid(x.uuid); });
+        for (var i = 0; i < svcs.length && !ch; i++) {
+          if (shortUuid(svcs[i].uuid) === '1826') {
+            try { ch = await svcs[i].getCharacteristic(0x2ACD); mode = 'ftms'; } catch (e) {}
+          }
+        }
+        for (var j = 0; j < svcs.length && !ch; j++) {
+          if (shortUuid(svcs[j].uuid) === '1814') {
+            try { ch = await svcs[j].getCharacteristic(0x2A53); mode = 'rsc'; } catch (e) {}
+          }
+        }
+        if (!ch) {
+          setStatus('off', 'Verbunden, aber keine Laufdaten');
+          $('hint').textContent = 'Mit "' + name + '" verbunden, aber es gibt keine lesbaren Laufdaten. Gefundene Dienste: ' + (found.length ? found.join(', ') : 'keine') + '. Probiere ein anderes Gerät aus der Liste oder schicke mir diese Zeile.';
+          return;
+        }
+        ch.addEventListener('characteristicvaluechanged', function (e) {
+          if (mode === 'ftms') parseTreadmill(e.target.value); else parseRsc(e.target.value);
+        });
+        setStatus('live', 'Laufband: ' + name);
+        $('hint').textContent = 'Verbunden mit "' + name + '" (' + (mode === 'ftms' ? 'FTMS' : 'Lauf-Sensor') + '). Die Werte erscheinen, sobald das Laufband läuft.';
       } else {
         var hs = await srv.getPrimaryService(0x180D);
         ch = await hs.getCharacteristic(0x2A37);
         ch.addEventListener('characteristicvaluechanged', function (e) { parseHr(e.target.value); });
-        setStatus('live', 'Pulsgurt: ' + (dev.name || 'verbunden'));
+        setStatus('live', 'Pulsgurt: ' + name);
+        $('hint').textContent = 'Pulsgurt verbunden.';
       }
       await ch.startNotifications();
-      $('hint').textContent = 'Verbunden. Die Werte erscheinen, sobald das Laufband läuft.';
     } catch (err) {
       setStatus('off', 'Nicht verbunden');
       if (err && err.name !== 'NotFoundError') {
-        $('hint').textContent = 'Verbindung fehlgeschlagen: ' + (err.message || err.name) + '. Falls das Laufband nicht erscheint, prüfe Bluetooth am Gerät und ob ein anderes Gerät verbunden ist.';
+        $('hint').textContent = 'Verbindung fehlgeschlagen: ' + (err.message || err.name) + '. Schließe Zwift und andere Apps ganz und versuche es erneut.';
       }
     }
   }
