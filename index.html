@@ -1,0 +1,382 @@
+<title>Laufband Live</title>
+<meta name="claude:search" content="Live-Anzeige für ein Bluetooth-Laufband auf dem Handy. Zeigt Tempo, Pace, Distanz, Zeit, Steigung, Kalorien und Puls mit Pulszone sowie einen Verlauf der letzten Minuten. Verbindet sich per Web Bluetooth (FTMS) und hat einen Demo-Modus. Ähnlich wie eine Trainings-Konsole oder ein Laufband-Display.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Layout: ein Tempo-Block oben, darunter Puls mit Zonenband, Verlauf und ein Raster aus Nebenwerten. Alles auf einen Blick, ohne Scrollen auf dem Handy im Querformat-Halter. */
+  :root {
+    --bg: #f3f4f8;
+    --surface: #ffffff;
+    --fg: #12151f;
+    --muted: #5d6478;
+    --line: #dfe2ec;
+    --accent: #2b3fe0;
+    --accent-soft: #e4e8ff;
+    --z1: #8a93a8; --z2: #2f8f6b; --z3: #c79a00; --z4: #d9661f; --z5: #d0302f;
+    --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0c0f18; --surface: #151a28; --fg: #eef0f7; --muted: #99a1b8; --line: #262d42;
+      --accent: #7b8cff; --accent-soft: #1d2447;
+      --z1: #8a93a8; --z2: #4cc796; --z3: #e6bb2c; --z4: #f08a45; --z5: #ff6a63;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c0f18; --surface: #151a28; --fg: #eef0f7; --muted: #99a1b8; --line: #262d42;
+    --accent: #7b8cff; --accent-soft: #1d2447;
+    --z1: #8a93a8; --z2: #4cc796; --z3: #e6bb2c; --z4: #f08a45; --z5: #ff6a63;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.4;
+    padding-block: 14px 28px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 640px; margin: 0 auto; display: grid; gap: 12px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font: 600 18px/1.2 var(--font-display); margin: 0; letter-spacing: .01em; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--z1); }
+  .status[data-state="live"] .dot { background: var(--z2); }
+  .status[data-state="demo"] .dot { background: var(--accent); }
+  .status[data-state="live"], .status[data-state="demo"] { color: var(--fg); }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+  .label { font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .num { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
+  .unit { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 6px; }
+  .speed { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px; }
+  .speed .num { font-size: clamp(64px, 22vw, 112px); color: var(--accent); }
+  .pace { text-align: right; padding-bottom: 8px; }
+  .pace .num { font-size: clamp(28px, 9vw, 40px); }
+  .hr-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .hr-row .num { font-size: clamp(52px, 17vw, 84px); }
+  .zone-name { font: 600 16px/1.2 var(--font-display); padding-bottom: 6px; }
+  .zones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 12px; }
+  .zones i { height: 8px; border-radius: 4px; background: var(--line); display: block; }
+  .zones i.on { background: var(--zc); }
+  .zones i.cur { height: 12px; margin-top: -2px; }
+  .zone-labels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (min-width: 520px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .grid .num { font-size: clamp(26px, 8vw, 34px); margin-top: 8px; }
+  .chart-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+  canvas { width: 100%; height: 150px; display: block; margin-top: 10px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    font: 600 14px/1 var(--font-body); min-height: 44px; padding: 0 16px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  :root[data-theme="dark"] button.primary { color: #0c0f18; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.primary { color: #0c0f18; } }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .note { font-size: 13px; color: var(--muted); }
+  .note.warn { color: var(--fg); background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; }
+  .settings { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  input[type="number"] { width: 76px; min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 500 15px var(--font-body); padding: 0 10px; }
+</style>
+
+<main>
+  <header>
+    <h1>Laufband Live</h1>
+    <div class="status" id="status" data-state="off" role="status"><span class="dot"></span><span id="statusText">Nicht verbunden</span></div>
+  </header>
+
+  <div class="note warn" id="btWarn" hidden>Bluetooth steht in diesem Browser nicht zur Verfügung. Öffne die Seite in Bluefy oder nutze den Demo-Modus.</div>
+
+  <section class="tile speed" aria-label="Tempo">
+    <div>
+      <div class="label">Tempo</div>
+      <div class="num"><span id="vSpeed">0.0</span><span class="unit">km/h</span></div>
+    </div>
+    <div class="pace">
+      <div class="label">Pace</div>
+      <div class="num"><span id="vPace">--:--</span><span class="unit">/km</span></div>
+    </div>
+  </section>
+
+  <section class="tile" aria-label="Puls">
+    <div class="hr-row">
+      <div>
+        <div class="label">Puls</div>
+        <div class="num"><span id="vHr">--</span><span class="unit">bpm</span></div>
+      </div>
+      <div class="zone-name" id="zoneName">Keine Pulsdaten</div>
+    </div>
+    <div class="zones" id="zones"></div>
+    <div class="zone-labels" id="zoneLabels"></div>
+  </section>
+
+  <section class="grid" aria-label="Werte">
+    <div class="tile"><div class="label">Zeit</div><div class="num" id="vTime">00:00</div></div>
+    <div class="tile"><div class="label">Distanz</div><div class="num"><span id="vDist">0.00</span><span class="unit">km</span></div></div>
+    <div class="tile"><div class="label">Steigung</div><div class="num"><span id="vInc">0.0</span><span class="unit">%</span></div></div>
+    <div class="tile"><div class="label">Energie</div><div class="num"><span id="vKcal">0</span><span class="unit">kcal</span></div></div>
+  </section>
+
+  <section class="tile" aria-label="Verlauf">
+    <div class="chart-head">
+      <div class="label">Letzte 5 Minuten</div>
+      <div class="legend"><span style="--c: var(--accent)">Tempo</span><span style="--c: var(--z5)">Puls</span></div>
+    </div>
+    <canvas id="chart" aria-label="Verlauf von Tempo und Puls"></canvas>
+  </section>
+
+  <div class="actions">
+    <button class="primary" id="btnTread">Laufband verbinden</button>
+    <button id="btnHr">Pulsgurt verbinden</button>
+    <button id="btnDemo">Demo starten</button>
+  </div>
+
+  <div class="settings">
+    <label for="hrMax">Maximalpuls</label>
+    <input type="number" id="hrMax" min="120" max="230" value="188">
+    <span>Die Zonen rechnen mit Prozent des Maximalpulses.</span>
+  </div>
+  <p class="note" id="hint">Schalte am Laufband Bluetooth ein und starte ein Training. Das Laufband verbindet sich meist nur mit einem Gerät gleichzeitig.</p>
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var s = { speed: 0, incline: 0, dist: 0, time: 0, hr: null, kcal: 0 };
+  var hist = [];
+  var startedAt = null, lastTick = null, demoTimer = null, deviceTime = false, deviceDist = false;
+  var wakeLock = null;
+  var ZONE_COLORS = ['var(--z1)', 'var(--z2)', 'var(--z3)', 'var(--z4)', 'var(--z5)'];
+  var ZONE_NAMES = ['Zone 1 · Locker', 'Zone 2 · Grundlage', 'Zone 3 · Tempo', 'Zone 4 · Schwelle', 'Zone 5 · Maximal'];
+  var ZONE_FROM = [0.5, 0.6, 0.7, 0.8, 0.9];
+
+  function getMax() {
+    var v = parseInt($('hrMax').value, 10);
+    return v > 100 ? v : 188;
+  }
+  try { var saved = localStorage.getItem('lbl-hrmax'); if (saved) $('hrMax').value = saved; } catch (e) {}
+  $('hrMax').addEventListener('change', function () {
+    try { localStorage.setItem('lbl-hrmax', String(getMax())); } catch (e) {}
+    buildZones(); render();
+  });
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtTime(t) {
+    t = Math.max(0, Math.round(t));
+    var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    return h > 0 ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
+  }
+  function fmtPace(speed) {
+    if (!speed || speed < 0.5) return '--:--';
+    var p = 60 / speed, m = Math.floor(p), sec = Math.round((p - m) * 60);
+    if (sec === 60) { m += 1; sec = 0; }
+    return m + ':' + pad(sec);
+  }
+  function zoneIndex(hr) {
+    var f = hr / getMax();
+    if (f < ZONE_FROM[0]) return -1;
+    var z = 0;
+    for (var i = 0; i < 5; i++) if (f >= ZONE_FROM[i]) z = i;
+    return z;
+  }
+
+  function buildZones() {
+    var z = $('zones'), l = $('zoneLabels'), max = getMax();
+    z.innerHTML = ''; l.innerHTML = '';
+    for (var i = 0; i < 5; i++) {
+      var b = document.createElement('i');
+      b.style.setProperty('--zc', ZONE_COLORS[i]);
+      z.appendChild(b);
+      var sp = document.createElement('span');
+      sp.textContent = Math.round(ZONE_FROM[i] * max);
+      l.appendChild(sp);
+    }
+  }
+
+  function setStatus(state, text) {
+    $('status').setAttribute('data-state', state);
+    $('statusText').textContent = text;
+  }
+
+  function render() {
+    $('vSpeed').textContent = s.speed.toFixed(1);
+    $('vPace').textContent = fmtPace(s.speed);
+    $('vTime').textContent = fmtTime(s.time);
+    $('vDist').textContent = (s.dist / 1000).toFixed(2);
+    $('vInc').textContent = s.incline.toFixed(1);
+    $('vKcal').textContent = Math.round(s.kcal);
+    var hasHr = s.hr !== null && s.hr > 0;
+    $('vHr').textContent = hasHr ? Math.round(s.hr) : '--';
+    var zi = hasHr ? zoneIndex(s.hr) : -2;
+    $('zoneName').textContent = !hasHr ? 'Keine Pulsdaten' : (zi < 0 ? 'Unter Zone 1' : ZONE_NAMES[zi]);
+    $('zoneName').style.color = zi >= 0 ? ZONE_COLORS[zi] : '';
+    var bars = $('zones').children;
+    for (var i = 0; i < bars.length; i++) {
+      bars[i].className = (zi >= 0 && i <= zi ? 'on' : '') + (i === zi ? ' cur' : '');
+    }
+    drawChart();
+  }
+
+  function tick(now) {
+    if (lastTick === null) { lastTick = now; return; }
+    var dt = (now - lastTick) / 1000;
+    lastTick = now;
+    if (s.speed > 0.3) {
+      if (!deviceTime) s.time += dt;
+      if (!deviceDist) s.dist += s.speed / 3.6 * dt;
+    }
+    hist.push({ t: now, speed: s.speed, hr: s.hr });
+    var cutoff = now - 300000;
+    while (hist.length && hist[0].t < cutoff) hist.shift();
+    render();
+  }
+  setInterval(function () { if (startedAt !== null) tick(Date.now()); }, 1000);
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function drawChart() {
+    var c = $('chart'), dpr = window.devicePixelRatio || 1;
+    var w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) return;
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    var g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    var line = css('--line'), muted = css('--muted'), acc = css('--accent'), red = css('--z5');
+    var padL = 30, padR = 30, padT = 8, padB = 8, iw = w - padL - padR, ih = h - padT - padB;
+    g.font = '11px Inter, system-ui, sans-serif';
+    g.lineWidth = 1;
+    for (var k = 0; k <= 2; k++) {
+      var y = padT + ih * k / 2;
+      g.strokeStyle = line; g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke();
+    }
+    if (hist.length < 2) {
+      g.fillStyle = muted; g.textAlign = 'center';
+      g.fillText('Der Verlauf erscheint, sobald Daten ankommen.', w / 2, h / 2);
+      return;
+    }
+    var sMin = 0, sMax = 20, hMin = 60, hMax = getMax();
+    var t1 = hist[hist.length - 1].t, t0 = t1 - 300000;
+    function X(t) { return padL + iw * (t - t0) / 300000; }
+    g.textAlign = 'right'; g.fillStyle = acc;
+    g.fillText('20', padL - 6, padT + 4); g.fillText('10', padL - 6, padT + ih / 2 + 4); g.fillText('0', padL - 6, padT + ih + 4);
+    g.textAlign = 'left'; g.fillStyle = red;
+    g.fillText(String(hMax), w - padR + 6, padT + 4);
+    g.fillText(String(Math.round((hMax + hMin) / 2)), w - padR + 6, padT + ih / 2 + 4);
+    g.fillText(String(hMin), w - padR + 6, padT + ih + 4);
+    function path(key, lo, hi, color, width) {
+      g.strokeStyle = color; g.lineWidth = width; g.lineJoin = 'round'; g.beginPath();
+      var open = false;
+      hist.forEach(function (p) {
+        var v = p[key];
+        if (v === null || v <= 0) { open = false; return; }
+        var y = padT + ih * (1 - Math.min(1, Math.max(0, (v - lo) / (hi - lo))));
+        if (!open) { g.moveTo(X(p.t), y); open = true; } else g.lineTo(X(p.t), y);
+      });
+      g.stroke();
+    }
+    path('hr', hMin, hMax, red, 2);
+    path('speed', sMin, sMax, acc, 2.5);
+  }
+  window.addEventListener('resize', drawChart);
+
+  // ---- Web Bluetooth ----
+  function ensureStarted() {
+    if (startedAt === null) { startedAt = Date.now(); lastTick = Date.now(); }
+    if ('wakeLock' in navigator && !wakeLock) {
+      navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; l.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {});
+    }
+  }
+
+  function parseTreadmill(dv) {
+    var o = 0, flags = dv.getUint16(o, true); o += 2;
+    if (!(flags & 1)) { s.speed = dv.getUint16(o, true) / 100; o += 2; }
+    if (flags & 2) o += 2;
+    if (flags & 4) { deviceDist = true; s.dist = dv.getUint8(o) | (dv.getUint8(o + 1) << 8) | (dv.getUint8(o + 2) << 16); o += 3; }
+    if (flags & 8) { s.incline = dv.getInt16(o, true) / 10; o += 4; }
+    if (flags & 16) o += 4;
+    if (flags & 32) o += 1;
+    if (flags & 64) o += 1;
+    if (flags & 128) { s.kcal = dv.getUint16(o, true); o += 5; }
+    if (flags & 256) { var hr = dv.getUint8(o); o += 1; if (hr > 0 && !hrFromStrap) s.hr = hr; }
+    if (flags & 512) o += 1;
+    if (flags & 1024) { deviceTime = true; s.time = dv.getUint16(o, true); o += 2; }
+    ensureStarted();
+    render();
+  }
+  var hrFromStrap = false;
+  function parseHr(dv) {
+    var flags = dv.getUint8(0);
+    s.hr = (flags & 1) ? dv.getUint16(1, true) : dv.getUint8(1);
+    hrFromStrap = true;
+    ensureStarted();
+    render();
+  }
+
+  async function connect(kind) {
+    if (!navigator.bluetooth) { $('btWarn').hidden = false; return; }
+    stopDemo();
+    try {
+      var opts = kind === 'tread'
+        ? { filters: [{ services: [0x1826] }], optionalServices: [0x180D] }
+        : { filters: [{ services: [0x180D] }] };
+      var dev = await navigator.bluetooth.requestDevice(opts);
+      setStatus('off', 'Verbinde …');
+      dev.addEventListener('gattserverdisconnected', function () { setStatus('off', 'Verbindung getrennt'); });
+      var srv = await dev.gatt.connect();
+      var ch;
+      if (kind === 'tread') {
+        var svc = await srv.getPrimaryService(0x1826);
+        ch = await svc.getCharacteristic(0x2ACD);
+        ch.addEventListener('characteristicvaluechanged', function (e) { parseTreadmill(e.target.value); });
+        setStatus('live', 'Laufband: ' + (dev.name || 'verbunden'));
+      } else {
+        var hs = await srv.getPrimaryService(0x180D);
+        ch = await hs.getCharacteristic(0x2A37);
+        ch.addEventListener('characteristicvaluechanged', function (e) { parseHr(e.target.value); });
+        setStatus('live', 'Pulsgurt: ' + (dev.name || 'verbunden'));
+      }
+      await ch.startNotifications();
+      $('hint').textContent = 'Verbunden. Die Werte erscheinen, sobald das Laufband läuft.';
+    } catch (err) {
+      setStatus('off', 'Nicht verbunden');
+      if (err && err.name !== 'NotFoundError') {
+        $('hint').textContent = 'Verbindung fehlgeschlagen: ' + (err.message || err.name) + '. Falls das Laufband nicht erscheint, prüfe Bluetooth am Gerät und ob ein anderes Gerät verbunden ist.';
+      }
+    }
+  }
+  $('btnTread').addEventListener('click', function () { connect('tread'); });
+  $('btnHr').addEventListener('click', function () { connect('hr'); });
+  if (!navigator.bluetooth) $('btWarn').hidden = false;
+
+  // ---- Demo ----
+  function stopDemo() {
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; $('btnDemo').textContent = 'Demo starten'; }
+  }
+  function startDemo() {
+    if (demoTimer) { stopDemo(); setStatus('off', 'Nicht verbunden'); return; }
+    s = { speed: 0, incline: 0, dist: 0, time: 0, hr: 96, kcal: 0 };
+    hist = []; deviceTime = false; deviceDist = false; hrFromStrap = true;
+    startedAt = Date.now(); lastTick = Date.now();
+    setStatus('demo', 'Demo-Modus');
+    $('btnDemo').textContent = 'Demo beenden';
+    var n = 0;
+    demoTimer = setInterval(function () {
+      n++;
+      var target = n < 10 ? n * 1.4 : (Math.floor(n / 40) % 2 ? 15.5 : 12.8);
+      s.speed += (target - s.speed) * 0.3;
+      s.incline = n > 20 ? 1.0 + (Math.floor(n / 60) % 3) : 0;
+      var hrTarget = 96 + s.speed * 5.2 + Math.min(n / 30, 8);
+      s.hr += (hrTarget - s.hr) * 0.08 + (Math.random() - 0.5);
+      s.kcal += s.speed * 0.0185;
+    }, 1000);
+  }
+  $('btnDemo').addEventListener('click', startDemo);
+
+  buildZones();
+  render();
+})();
+</script>
