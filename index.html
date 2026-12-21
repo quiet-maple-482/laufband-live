@@ -40,6 +40,9 @@
   main { max-width: 640px; margin: 0 auto; display: grid; gap: 12px; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   h1 { font: 600 18px/1.2 var(--font-display); margin: 0; letter-spacing: .01em; }
+  .ver { display: inline-block; margin-left: 8px; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: #fff; font: 600 13px/1.2 var(--font-body); letter-spacing: .02em; vertical-align: middle; }
+  :root[data-theme="dark"] .ver { color: #0c0f18; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ver { color: #0c0f18; } }
   .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--z1); }
   .status[data-state="live"] .dot { background: var(--z2); }
@@ -85,7 +88,7 @@
 
 <main>
   <header>
-    <h1>Laufband Live</h1>
+    <h1>Laufband Live <span class="ver">Version 4</span></h1>
     <div class="status" id="status" data-state="off" role="status"><span class="dot"></span><span id="statusText">Nicht verbunden</span></div>
   </header>
 
@@ -316,8 +319,18 @@
     render();
   }
 
-  var OPT = [0x1826, 0x180D, 0x1814, 0x1818, 0x1816, 0x180A, 0x180F];
+  function U(n) { return '0000' + n + '-0000-1000-8000-00805f9b34fb'; }
+  var SVC = { ftms: U('1826'), hr: U('180d'), rsc: U('1814') };
+  var OPT = [U('1826'), U('180d'), U('1814'), U('1818'), U('1816'), U('180a'), U('180f')];
   function shortUuid(u) { return String(u).replace(/-0000-1000-8000-00805f9b34fb$/i, '').replace(/^0000/, '').toUpperCase(); }
+  function errText(e) {
+    if (!e) return 'unbekannter Fehler';
+    var parts = [];
+    if (e.name) parts.push(e.name);
+    if (e.message) parts.push(e.message);
+    if (!parts.length) parts.push(String(e));
+    return parts.join(': ');
+  }
 
   function parseRsc(dv) {
     var flags = dv.getUint8(0), o = 1;
@@ -331,52 +344,56 @@
   async function connect(kind) {
     if (!navigator.bluetooth) { $('btWarn').hidden = false; return; }
     stopDemo();
+    $('hint').textContent = 'Suche läuft … Wähle das Gerät in der Liste aus.';
+    var step = 'Gerätesuche';
     try {
       var opts = kind === 'tread'
         ? { acceptAllDevices: true, optionalServices: OPT }
-        : { filters: [{ services: [0x180D] }] };
+        : { filters: [{ services: [SVC.hr] }] };
       var dev = await navigator.bluetooth.requestDevice(opts);
+      var name = dev.name || 'Gerät';
       setStatus('off', 'Verbinde …');
+      $('hint').textContent = 'Verbinde mit "' + name + '" …';
       dev.addEventListener('gattserverdisconnected', function () { setStatus('off', 'Verbindung getrennt'); });
+      step = 'Verbindung';
       var srv = await dev.gatt.connect();
       var ch = null, mode = '';
-      var name = dev.name || 'Gerät';
       if (kind === 'tread') {
-        var svcs = [];
-        try { svcs = await srv.getPrimaryServices(); } catch (e) { svcs = []; }
-        var found = svcs.map(function (x) { return shortUuid(x.uuid); });
-        for (var i = 0; i < svcs.length && !ch; i++) {
-          if (shortUuid(svcs[i].uuid) === '1826') {
-            try { ch = await svcs[i].getCharacteristic(0x2ACD); mode = 'ftms'; } catch (e) {}
-          }
-        }
-        for (var j = 0; j < svcs.length && !ch; j++) {
-          if (shortUuid(svcs[j].uuid) === '1814') {
-            try { ch = await svcs[j].getCharacteristic(0x2A53); mode = 'rsc'; } catch (e) {}
-          }
+        step = 'Dienste lesen';
+        var svc = null;
+        try { svc = await srv.getPrimaryService(SVC.ftms); ch = await svc.getCharacteristic(U('2acd')); mode = 'ftms'; } catch (e1) { ch = null; }
+        if (!ch) {
+          try { svc = await srv.getPrimaryService(SVC.rsc); ch = await svc.getCharacteristic(U('2a53')); mode = 'rsc'; } catch (e2) { ch = null; }
         }
         if (!ch) {
+          var found = [];
+          try { var all = await srv.getPrimaryServices(); found = all.map(function (x) { return shortUuid(x.uuid); }); } catch (e3) {}
           setStatus('off', 'Verbunden, aber keine Laufdaten');
           $('hint').textContent = 'Mit "' + name + '" verbunden, aber es gibt keine lesbaren Laufdaten. Gefundene Dienste: ' + (found.length ? found.join(', ') : 'keine') + '. Probiere ein anderes Gerät aus der Liste oder schicke mir diese Zeile.';
           return;
         }
+        step = 'Daten abonnieren';
         ch.addEventListener('characteristicvaluechanged', function (e) {
           if (mode === 'ftms') parseTreadmill(e.target.value); else parseRsc(e.target.value);
         });
+        await ch.startNotifications();
         setStatus('live', 'Laufband: ' + name);
         $('hint').textContent = 'Verbunden mit "' + name + '" (' + (mode === 'ftms' ? 'FTMS' : 'Lauf-Sensor') + '). Die Werte erscheinen, sobald das Laufband läuft.';
       } else {
-        var hs = await srv.getPrimaryService(0x180D);
-        ch = await hs.getCharacteristic(0x2A37);
+        step = 'Pulsdienst';
+        var hs = await srv.getPrimaryService(SVC.hr);
+        ch = await hs.getCharacteristic(U('2a37'));
         ch.addEventListener('characteristicvaluechanged', function (e) { parseHr(e.target.value); });
+        await ch.startNotifications();
         setStatus('live', 'Pulsgurt: ' + name);
         $('hint').textContent = 'Pulsgurt verbunden.';
       }
-      await ch.startNotifications();
     } catch (err) {
       setStatus('off', 'Nicht verbunden');
-      if (err && err.name !== 'NotFoundError') {
-        $('hint').textContent = 'Verbindung fehlgeschlagen: ' + (err.message || err.name) + '. Schließe Zwift und andere Apps ganz und versuche es erneut.';
+      if (err && err.name === 'NotFoundError' && step === 'Gerätesuche') {
+        $('hint').textContent = 'Keine Auswahl getroffen oder kein Gerät gefunden. Schließe Zwift ganz und tippe erneut.';
+      } else {
+        $('hint').textContent = 'Fehler bei "' + step + '": ' + errText(err) + '. Schließe Zwift und andere Apps ganz und versuche es erneut.';
       }
     }
   }
