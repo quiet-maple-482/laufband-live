@@ -1,298 +1,864 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Laufband">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 <title>Laufband Live</title>
-<meta name="claude:search" content="Live-Anzeige für ein Bluetooth-Laufband auf dem Handy. Zeigt Tempo, Pace, Distanz, Zeit, Steigung, Kalorien und Puls mit Pulszone sowie einen Verlauf der letzten Minuten. Verbindet sich per Web Bluetooth (FTMS) und hat einen Demo-Modus. Ähnlich wie eine Trainings-Konsole oder ein Laufband-Display.">
+<meta name="claude:search" content="Live-Anzeige für ein Bluetooth-Laufband auf dem iPhone. Die erste Seite zeigt eine runde Anzeige mit Pace oben und Puls unten sowie Kacheln. Die zweite Seite wertet den Lauf aus mit Pulsdrift, Kilometer-Splits und Zonen. Die dritte Seite ist eine Rundenstoppuhr für Intervalle mit Splitliste. Hell und dunkel, mit Demo-Modus.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
-  /* Layout: ein Tempo-Block oben, darunter Puls mit Zonenband, Verlauf und ein Raster aus Nebenwerten. Alles auf einen Blick, ohne Scrollen auf dem Handy im Querformat-Halter. */
+  /* Layout: Kopfzeile, Pager mit zwei Seiten (Live, Verlauf), Tab-Leiste. Live: ein Rund-Messer (oben Pace, unten Puls) füllt den freien Platz, darunter fünf Kacheln. */
   :root {
-    --bg: #f3f4f8;
-    --surface: #ffffff;
-    --fg: #12151f;
-    --muted: #5d6478;
-    --line: #dfe2ec;
-    --accent: #2b3fe0;
-    --accent-soft: #e4e8ff;
-    --z1: #8a93a8; --z2: #2f8f6b; --z3: #c79a00; --z4: #d9661f; --z5: #d0302f;
-    --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
-    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --bg: #f2f2f7; --surface: #ffffff; --surface2: #e6e6ec;
+    --fg: #0b0b10; --muted: #6c6c75; --line: rgba(60, 60, 67, .14);
+    --accent: #3e12e3; --accent-fg: #ffffff;
+    --shadow: 0 8px 28px rgba(40, 30, 120, .10);
+    --chip-fg: #ffffff;
+    --p0: #c4c4cc; --p1: #3fa0ff; --p2: #3d6bff; --p3: #3e12e3; --p4: #8a1fe0; --p5: #c71fc8;
+    --h0: #c4c4cc; --h1: #2a9fd8; --h2: #2fb45a; --h3: #e8b100; --h4: #ff8a00; --h5: #f0322a;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --num: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0c0f18; --surface: #151a28; --fg: #eef0f7; --muted: #99a1b8; --line: #262d42;
-      --accent: #7b8cff; --accent-soft: #1d2447;
-      --z1: #8a93a8; --z2: #4cc796; --z3: #e6bb2c; --z4: #f08a45; --z5: #ff6a63;
+      --bg: #000000; --surface: #1c1c1e; --surface2: #2c2c2e;
+      --fg: #ffffff; --muted: #98989f; --line: rgba(235, 235, 245, .14);
+      --accent: #7a67ff; --accent-fg: #ffffff;
+      --shadow: 0 0 0 rgba(0, 0, 0, 0);
+      --chip-fg: #0b0b10;
+      --p0: #48484f; --p1: #6cb6ff; --p2: #7b97ff; --p3: #9a7bff; --p4: #c077ff; --p5: #ee77ee;
+      --h0: #48484f; --h1: #64d2ff; --h2: #30d158; --h3: #ffd60a; --h4: #ff9f0a; --h5: #ff453a;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #0c0f18; --surface: #151a28; --fg: #eef0f7; --muted: #99a1b8; --line: #262d42;
-    --accent: #7b8cff; --accent-soft: #1d2447;
-    --z1: #8a93a8; --z2: #4cc796; --z3: #e6bb2c; --z4: #f08a45; --z5: #ff6a63;
+    --bg: #000000; --surface: #1c1c1e; --surface2: #2c2c2e;
+    --fg: #ffffff; --muted: #98989f; --line: rgba(235, 235, 245, .14);
+    --accent: #7a67ff; --accent-fg: #ffffff;
+    --shadow: 0 0 0 rgba(0, 0, 0, 0);
+      --chip-fg: #0b0b10;
+    --p0: #48484f; --p1: #6cb6ff; --p2: #7b97ff; --p3: #9a7bff; --p4: #c077ff; --p5: #ee77ee;
+    --h0: #48484f; --h1: #64d2ff; --h2: #30d158; --h3: #ffd60a; --h4: #ff9f0a; --h5: #ff453a;
     color-scheme: dark;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
   body {
-    background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.4;
-    padding-block: 14px 28px;
+    background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.35;
+    overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%;
+  }
+  button, input { font-family: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .gx {
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
-  main { max-width: 640px; margin: 0 auto; display: grid; gap: 12px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  h1 { font: 600 18px/1.2 var(--font-display); margin: 0; letter-spacing: .01em; }
-  .ver { display: inline-block; margin-left: 8px; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: #fff; font: 600 13px/1.2 var(--font-body); letter-spacing: .02em; vertical-align: middle; }
-  :root[data-theme="dark"] .ver { color: #0c0f18; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ver { color: #0c0f18; } }
-  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--z1); }
-  .status[data-state="live"] .dot { background: var(--z2); }
-  .status[data-state="demo"] .dot { background: var(--accent); }
-  .status[data-state="live"], .status[data-state="demo"] { color: var(--fg); }
-  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
-  .label { font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .num { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
-  .unit { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 6px; }
-  .speed { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px; }
-  .speed .num { font-size: clamp(64px, 22vw, 112px); color: var(--accent); }
-  .pace { text-align: right; padding-bottom: 8px; }
-  .pace .num { font-size: clamp(28px, 9vw, 40px); }
-  .hr-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .hr-row .num { font-size: clamp(52px, 17vw, 84px); }
-  .zone-name { font: 600 16px/1.2 var(--font-display); padding-bottom: 6px; }
-  .zones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 12px; }
-  .zones i { height: 8px; border-radius: 4px; background: var(--line); display: block; }
-  .zones i.on { background: var(--zc); }
-  .zones i.cur { height: 12px; margin-top: -2px; }
-  .zone-labels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  @media (min-width: 520px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-  .grid .num { font-size: clamp(26px, 8vw, 34px); margin-top: 8px; }
-  .chart-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
-  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
-  .legend span::before { content: ""; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
-  canvas { width: 100%; height: 150px; display: block; margin-top: 10px; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  button {
-    font: 600 14px/1 var(--font-body); min-height: 44px; padding: 0 16px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer;
-  }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  :root[data-theme="dark"] button.primary { color: #0c0f18; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.primary { color: #0c0f18; } }
-  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .note { font-size: 13px; color: var(--muted); }
-  .note.warn { color: var(--fg); background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; }
-  .settings { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
-  input[type="number"] { width: 76px; min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 500 15px var(--font-body); padding: 0 10px; }
-</style>
+  #app { height: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
 
-<main>
-  <header>
-    <h1>Laufband Live <span class="ver">Version 4</span></h1>
-    <div class="status" id="status" data-state="off" role="status"><span class="dot"></span><span id="statusText">Nicht verbunden</span></div>
+  /* Kopfzeile */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+  .top-r { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .ver { font: 600 12px/1 var(--font); padding: 7px 10px; border-radius: 999px; border: 1.5px solid var(--accent); color: var(--accent); white-space: nowrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 36px; max-width: 190px; padding: 0 14px;
+    border-radius: 999px; border: 0; background: var(--surface); color: var(--fg); font: 600 13px/1 var(--font);
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .pill .ptx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pill[data-state="live"] .dot { background: var(--h2); }
+  .pill[data-state="demo"] .dot { background: var(--accent); }
+  .pill[data-state="busy"] .dot { background: var(--h4); }
+  .pill[data-state="off"] { background: var(--accent); color: var(--accent-fg); }
+  .pill[data-state="off"] .dot { background: var(--accent-fg); opacity: .75; }
+  .icon { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--surface); display: grid; place-items: center; flex: none; }
+  .icon svg { width: 18px; height: 18px; stroke: var(--fg); fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  /* Pager */
+  .pager {
+    flex: 1 1 0; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .pager::-webkit-scrollbar { display: none; }
+  .page {
+    flex: 0 0 100%; min-width: 0; min-height: 0; scroll-snap-align: start; scroll-snap-stop: always;
+    display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none;
+  }
+  .page::-webkit-scrollbar { display: none; }
+
+  /* Rund-Messer */
+  .gauge { flex: 1 1 0; min-height: 0; }
+  .gauge svg { width: 100%; height: 100%; display: block; }
+  .disc { fill: var(--surface); filter: drop-shadow(var(--shadow)); }
+  .mid { stroke: var(--line); stroke-width: 1; }
+  .big { font-family: var(--num); font-weight: 700; font-size: 72px; font-variant-numeric: tabular-nums; fill: var(--fg); text-anchor: middle; letter-spacing: -.02em; }
+  .big.hr { font-size: 62px; }
+  .sub { font-family: var(--num); font-weight: 600; font-size: 17px; fill: var(--muted); text-anchor: middle; font-variant-numeric: tabular-nums; }
+  .zlab { font-family: var(--font); font-weight: 700; font-size: 12px; letter-spacing: .09em; text-anchor: middle; fill: var(--muted); transition: fill .3s; }
+  .seglab { font-family: var(--font); font-weight: 700; font-size: 11px; text-anchor: middle; fill: var(--muted); transition: fill .3s; }
+  .thumbc { fill: #ffffff; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .38)); }
+
+  /* Kacheln */
+  .tiles { flex: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .tiles .tile { grid-column: span 2; }
+  .tiles .tile:nth-child(n+4) { grid-column: span 3; }
+  .tile { background: var(--surface); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .tl { font: 600 10.5px/1.2 var(--font); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .tv { font-family: var(--num); font-weight: 700; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
+  .tv i { font-style: normal; font-family: var(--font); font-weight: 600; font-size: 13px; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+
+  /* Verlauf */
+  .page.trend { padding-bottom: 10px; }
+  .card { background: var(--surface); border-radius: 16px; padding: 12px 12px 8px; flex: none; }
+  .label { font: 600 11px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  canvas { width: 100%; height: 132px; display: block; margin-top: 8px; }
+  .stats { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .zbar { display: flex; height: 12px; gap: 2px; border-radius: 6px; overflow: hidden; margin: 12px 0 10px; background: var(--surface2); }
+  .zbar i { display: block; flex: 0 1 0; min-width: 0; transition: flex-grow .4s; }
+  .zleg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; text-align: center; padding-bottom: 4px; }
+  .zleg b { display: block; font: 700 12px/1.2 var(--font); }
+  .zleg span { display: block; font: 500 12px/1.3 var(--num); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Segmente und Tabs */
+  .seg { display: inline-flex; background: var(--surface2); border-radius: 10px; padding: 2px; gap: 2px; }
+  .seg button { border: 0; background: transparent; min-height: 30px; padding: 0 14px; border-radius: 8px; font: 600 13px/1 var(--font); color: var(--muted); }
+  .seg button.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+  .tabs { flex: none; display: flex; justify-content: center; padding-bottom: 6px; }
+  .tabs .seg button { min-width: 82px; min-height: 34px; padding: 0 10px; }
+  #winSeg { align-self: flex-start; }
+
+  /* Sheet */
+  .backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .38); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 20; }
+  .backdrop.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 88%; display: flex; flex-direction: column;
+    background: var(--bg); border-radius: 24px 24px 0 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    transform: translateY(104%); visibility: hidden; transition: transform .32s cubic-bezier(.2, .8, .2, 1), visibility 0s .32s;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, .25);
+  }
+  .sheet.open { transform: none; visibility: visible; transition: transform .32s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--surface2); margin: 8px auto 0; flex: none; }
+  .sh-head { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; padding-bottom: 8px; flex: none; }
+  .sh-head h2 { margin: 0; font: 700 20px/1.2 var(--font); }
+  .sh-body { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+  .btn { min-height: 48px; border-radius: 14px; border: 0; background: var(--surface); color: var(--fg); font: 600 16px/1 var(--font); padding: 0 16px; }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); }
+  .btn.small { min-height: 34px; font-size: 14px; border-radius: 10px; background: var(--surface2); padding: 0 14px; }
+  .msg { margin: 0; font-size: 13px; color: var(--muted); padding: 0 4px; }
+  .warn { font-size: 13px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border-left: 4px solid var(--h4); }
+  .grp { background: var(--surface); border-radius: 14px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; min-height: 48px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row .rl { font-size: 15px; }
+  .row .rv { color: var(--muted); font: 500 14px var(--num); font-variant-numeric: tabular-nums; }
+  .row .zdot { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; color: var(--chip-fg); font: 700 12px/1 var(--font); margin-right: 10px; }
+  .row .zn { display: flex; align-items: center; }
+  input[type="number"] { width: 80px; min-height: 34px; border-radius: 10px; border: 0; background: var(--surface2); font: 600 16px var(--num); text-align: right; padding: 0 10px; }
+  .foot { margin: 2px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+  /* Analyse */
+  .vhead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+  .vhead #winSeg { align-self: center; }
+  .dcard { padding: 14px 14px 12px; }
+  .dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .chip { font: 700 12px/1 var(--font); padding: 6px 10px; border-radius: 999px; background: var(--surface2); color: var(--muted); white-space: nowrap; }
+  .dmain { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; margin-top: 8px; }
+  .dnum { font-family: var(--num); font-weight: 700; font-size: 54px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .dtxt { font-size: 13px; color: var(--muted); flex: 1 1 150px; min-width: 0; }
+  .cap { display: block; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .dcard canvas { height: 150px; margin-top: 4px; }
+  .dstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .dstats > div { background: var(--bg); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .dv { font-family: var(--num); font-weight: 700; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .ds { font-size: 11px; color: var(--muted); }
+  .dnote { margin: 10px 0 2px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .kml { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; padding-bottom: 6px; }
+  .kr { display: grid; grid-template-columns: 30px minmax(0, 1fr) 46px; align-items: center; gap: 10px; font: 600 14px var(--num); font-variant-numeric: tabular-nums; }
+  .kr .kn { color: var(--muted); text-align: right; font-size: 13px; }
+  .kr .kb i { display: block; height: 14px; border-radius: 7px; }
+  .kr.part .kb i { opacity: .45; }
+  .kr .kp { text-align: right; }
+  .kr.best .kp { color: var(--accent); }
+  .empty { margin: 12px 0 6px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .label.sp { display: block; margin-top: 18px; }
+  .zc { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; background: var(--muted); color: var(--chip-fg); font: 700 10px/1 var(--font); font-style: normal; margin-left: 6px; vertical-align: 1px; }
+
+  /* Intervalle */
+  #pLaps { overflow: hidden; padding-bottom: 6px; }
+  .ltop { flex: none; background: var(--surface); border-radius: 22px; padding: 12px 6px 0; }
+  .ltop > .label { display: block; text-align: center; }
+  .ltime { font-family: var(--num); font-weight: 700; font-size: clamp(64px, 22vw, 96px); line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: center; margin: 6px 0 8px; white-space: nowrap; }
+  .ltime small { font-size: .42em; letter-spacing: 0; color: var(--muted); }
+  .lcells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+  .lcells > div { padding: 10px 6px 12px; text-align: center; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .lcells > div + div { border-left: 1px solid var(--line); }
+  .lcells .cv { font-family: var(--num); font-weight: 700; font-size: 30px; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lcells .cs { font-size: 11px; color: var(--muted); min-height: 13px; font-variant-numeric: tabular-nums; }
+  .lapbtn { flex: none; min-height: 86px; border: 0; border-radius: 26px; background: var(--accent); color: var(--accent-fg); font: 700 32px/1 var(--font); letter-spacing: -.01em; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .08s; }
+  .lapbtn:active { transform: scale(.975); }
+  .lapcard { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-radius: 18px; padding: 8px 12px 0; }
+  .lh2 { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+  .lbtns { display: flex; gap: 8px; }
+  .lhead, .lrow { display: grid; grid-template-columns: 24px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.3fr) 38px; gap: 6px; align-items: center; }
+  .lhead { flex: none; font: 600 10.5px/1 var(--font); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 6px 0 8px; border-bottom: 1px solid var(--line); }
+  .lhead span:nth-child(n+3), .lrow span:nth-child(n+3) { text-align: right; }
+  .lapscroll { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+  .lapscroll::-webkit-scrollbar { display: none; }
+  .lrow { padding: 10px 0; font: 600 15px var(--num); font-variant-numeric: tabular-nums; }
+  .lrow + .lrow { border-top: 1px solid var(--line); }
+  .lrow .ln { color: var(--muted); font-size: 13px; }
+  .lrow.best .lp { color: var(--accent); }
+  .lrow .lh { color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .sheet, .backdrop, .zbar i, .lapbtn { transition: none; } }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="top gx">
+    <span class="ver" id="ver">Version 6</span>
+    <div class="top-r">
+      <button class="pill" id="statusBtn" data-state="off" aria-haspopup="dialog"><span class="dot"></span><span class="ptx" id="statusText">Verbinden</span></button>
+      <button class="icon" id="gearBtn" aria-label="Einstellungen und Verbindung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+    </div>
   </header>
 
-  <div class="note warn" id="btWarn" hidden>Bluetooth steht in diesem Browser nicht zur Verfügung. Öffne die Seite in Bluefy oder nutze den Demo-Modus.</div>
-
-  <section class="tile speed" aria-label="Tempo">
-    <div>
-      <div class="label">Tempo</div>
-      <div class="num"><span id="vSpeed">0.0</span><span class="unit">km/h</span></div>
-    </div>
-    <div class="pace">
-      <div class="label">Pace</div>
-      <div class="num"><span id="vPace">--:--</span><span class="unit">/km</span></div>
-    </div>
-  </section>
-
-  <section class="tile" aria-label="Puls">
-    <div class="hr-row">
-      <div>
-        <div class="label">Puls</div>
-        <div class="num"><span id="vHr">--</span><span class="unit">bpm</span></div>
+  <div class="pager" id="pager">
+    <section class="page gx" id="pLive" aria-label="Live">
+      <div class="gauge">
+        <svg id="gauge" viewBox="0 0 360 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pace oben, Puls unten">
+          <circle class="disc" cx="180" cy="190" r="178"/>
+          <line class="mid" x1="62" y1="190" x2="298" y2="190"/>
+          <g id="gPace"></g>
+          <g id="gHr"></g>
+          <text id="zlP" class="zlab" x="180" y="96">PACE</text>
+          <text id="tPace" class="big" x="180" y="158">--:--</text>
+          <text id="tKmh" class="sub" x="180" y="182">0,0 km/h</text>
+          <text id="zlH" class="zlab" x="180" y="218">PULS</text>
+          <text id="tHr" class="big hr" x="180" y="282">--</text>
+          <text class="sub" x="180" y="306">bpm</text>
+          <g id="mP" style="display:none"><circle class="thumbc" r="12"/><circle id="mPd" r="5"/></g>
+          <g id="mH" style="display:none"><circle class="thumbc" r="12"/><circle id="mHd" r="5"/></g>
+        </svg>
       </div>
-      <div class="zone-name" id="zoneName">Keine Pulsdaten</div>
-    </div>
-    <div class="zones" id="zones"></div>
-    <div class="zone-labels" id="zoneLabels"></div>
-  </section>
+      <div class="tiles">
+        <div class="tile"><span class="tl">Zeit</span><span class="tv" id="vTime">0:00</span></div>
+        <div class="tile"><span class="tl">Distanz</span><span class="tv"><span id="vDist">0,00</span><i>km</i></span></div>
+        <div class="tile"><span class="tl">Energie</span><span class="tv"><span id="vKcal">0</span><i>kcal</i></span></div>
+        <div class="tile"><span class="tl">Steigung</span><span class="tv"><span id="vInc">0,0</span><i>%</i></span></div>
+        <div class="tile"><span class="tl">Höhenmeter</span><span class="tv"><span id="vElev">0</span><i>m</i></span></div>
+      </div>
+    </section>
 
-  <section class="grid" aria-label="Werte">
-    <div class="tile"><div class="label">Zeit</div><div class="num" id="vTime">00:00</div></div>
-    <div class="tile"><div class="label">Distanz</div><div class="num"><span id="vDist">0.00</span><span class="unit">km</span></div></div>
-    <div class="tile"><div class="label">Steigung</div><div class="num"><span id="vInc">0.0</span><span class="unit">%</span></div></div>
-    <div class="tile"><div class="label">Energie</div><div class="num"><span id="vKcal">0</span><span class="unit">kcal</span></div></div>
-  </section>
+    <section class="page gx trend" id="pTrend" aria-label="Analyse">
+      <div class="card dcard">
+        <div class="dhead"><span class="label">Pulsdrift</span><span class="chip" id="dChip">Wartet</span></div>
+        <div class="dmain"><span class="dnum" id="dNum">--</span><span class="dtxt" id="dTxt">Aussagekräftig ab etwa 15 Minuten Laufzeit.</span></div>
+        <span class="cap">Effizienz: Meter pro Herzschlag, höher ist besser</span>
+        <canvas id="cDrift" aria-label="Meter pro Herzschlag über die Laufzeit"></canvas>
+        <div class="dstats">
+          <div><span class="tl">1. Hälfte</span><span class="dv" id="dA">--</span><span class="ds">m pro Schlag</span></div>
+          <div><span class="tl">2. Hälfte</span><span class="dv" id="dB">--</span><span class="ds">m pro Schlag</span></div>
+          <div><span class="tl">Puls</span><span class="dv" id="dD">--</span><span class="ds">bpm Ø</span></div>
+        </div>
+        <p class="dnote" id="dNote"></p>
+      </div>
+      <div class="vhead"><span class="label">Verlauf</span><div class="seg" id="winSeg"><button data-w="300" class="on">5 Min</button><button data-w="900">15 Min</button><button data-w="0">Alles</button></div></div>
+      <div class="card"><span class="label">Pace · min/km</span><canvas id="cPace" aria-label="Verlauf der Pace"></canvas></div>
+      <div class="card"><span class="label">Puls · bpm</span><canvas id="cHr" aria-label="Verlauf des Pulses"></canvas></div>
+      <div class="card"><span class="label">Kilometer-Splits</span><div class="kml" id="kmList"></div></div>
+      <div class="stats">
+        <div class="tile"><span class="tl">Ø Pace</span><span class="tv" id="sPace">--:--</span></div>
+        <div class="tile"><span class="tl">Ø Puls</span><span class="tv" id="sHr">--</span></div>
+        <div class="tile"><span class="tl">Max Puls</span><span class="tv" id="sMax">--</span></div>
+        <div class="tile"><span class="tl">Meter/Schlag</span><span class="tv" id="sEf">--</span></div>
+        <div class="tile"><span class="tl">Split /km</span><span class="tv" id="sSplit">--</span></div>
+        <div class="tile"><span class="tl">Streuung /km</span><span class="tv" id="sSd">--</span></div>
+      </div>
+      <div class="card"><span class="label">Zeit in Pulszonen</span><div class="zbar" id="zBar"></div><div class="zleg" id="zLeg"></div><span class="label sp">Zeit in Pace-Zonen</span><div class="zbar" id="pBar"></div><div class="zleg" id="pLeg"></div></div>
+    </section>
 
-  <section class="tile" aria-label="Verlauf">
-    <div class="chart-head">
-      <div class="label">Letzte 5 Minuten</div>
-      <div class="legend"><span style="--c: var(--accent)">Tempo</span><span style="--c: var(--z5)">Puls</span></div>
-    </div>
-    <canvas id="chart" aria-label="Verlauf von Tempo und Puls"></canvas>
-  </section>
-
-  <div class="actions">
-    <button class="primary" id="btnTread">Laufband verbinden</button>
-    <button id="btnHr">Pulsgurt verbinden</button>
-    <button id="btnDemo">Demo starten</button>
+    <section class="page gx" id="pLaps" aria-label="Intervalle">
+      <div class="ltop">
+        <span class="label" id="lLab">Bereit</span>
+        <div class="ltime" id="lTime">0:00<small>,0</small></div>
+        <div class="lcells">
+          <div><span class="tl">Distanz</span><span class="cv" id="lDist">0 m</span><span class="cs">Runde</span></div>
+          <div><span class="tl">Ø Pace</span><span class="cv" id="lPace">--:--</span><span class="cs" id="lNow">jetzt --:--</span></div>
+          <div><span class="tl">Puls</span><span class="cv" id="lHr">--</span><span class="cs" id="lHrS">bpm</span></div>
+        </div>
+      </div>
+      <button class="lapbtn" id="lapBtn">Start</button>
+      <div class="lapcard">
+        <div class="lh2"><span class="label">Runden</span><div class="lbtns"><button class="btn small" id="lapStop" hidden>Beenden</button><button class="btn small" id="lapClear" hidden>Löschen</button></div></div>
+        <div class="lhead"><span>#</span><span>Zeit</span><span>Distanz</span><span>Pace</span><span>Puls</span></div>
+        <div class="lapscroll" id="lapList"></div>
+      </div>
+    </section>
   </div>
 
-  <div class="settings">
-    <label for="hrMax">Maximalpuls</label>
-    <input type="number" id="hrMax" min="120" max="230" value="188">
-    <span>Die Zonen rechnen mit Prozent des Maximalpulses.</span>
+  <nav class="tabs gx" aria-label="Seiten"><div class="seg" id="tabSeg"><button data-p="0" class="on">Live</button><button data-p="1">Analyse</button><button data-p="2">Intervalle</button></div></nav>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" aria-hidden="true">
+  <div class="grab"></div>
+  <div class="sh-head gx"><h2 id="shTitle">Verbindung</h2><button class="icon" id="shClose" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sh-body gx">
+    <div class="warn" id="btWarn" hidden>Bluetooth steht in diesem Browser nicht zur Verfügung. Öffne die Seite in Bluefy oder nutze den Demo-Modus.</div>
+    <button class="btn primary" id="btnTread">Laufband verbinden</button>
+    <button class="btn" id="btnHr">Pulsgurt verbinden</button>
+    <button class="btn" id="btnDemo">Demo starten</button>
+    <p class="msg" id="msg">Schließe vorher Zwift und andere Apps ganz. Tippe auf Laufband verbinden und wähle das Laufband aus der Liste.</p>
+    <div class="grp">
+      <div class="row"><label class="rl" for="hrMax">Maximalpuls</label><input type="number" id="hrMax" min="120" max="230" value="188" inputmode="numeric"></div>
+      <div class="row"><span class="rl">Darstellung</span><div class="seg" id="themeSeg"><button data-t="auto" class="on">Auto</button><button data-t="light">Hell</button><button data-t="dark">Dunkel</button></div></div>
+      <div class="row" id="fsRow" hidden><span class="rl">Vollbild</span><button class="btn small" id="btnFs">Umschalten</button></div>
+      <div class="row"><span class="rl">Training</span><button class="btn small" id="btnReset">Zurücksetzen</button></div>
+    </div>
+    <div class="grp" aria-label="Pace-Zonen nach Jack Daniels">
+      <div class="row"><span class="zn"><span class="zdot" style="background:var(--p1)">E</span><span class="rl">Easy</span></span><span class="rv">4:47–5:24 /km</span></div>
+      <div class="row"><span class="zn"><span class="zdot" style="background:var(--p2)">M</span><span class="rl">Marathon</span></span><span class="rv">4:22 /km</span></div>
+      <div class="row"><span class="zn"><span class="zdot" style="background:var(--p3)">T</span><span class="rl">Threshold</span></span><span class="rv">4:07 /km</span></div>
+      <div class="row"><span class="zn"><span class="zdot" style="background:var(--p4)">I</span><span class="rl">Interval</span></span><span class="rv">3:48 /km</span></div>
+      <div class="row"><span class="zn"><span class="zdot" style="background:var(--p5)">R</span><span class="rl">Repetition</span></span><span class="rv">85 s / 400 m</span></div>
+    </div>
+    <p class="foot" id="foot">Laufband Live · Version 6</p>
   </div>
-  <p class="note" id="hint">Schließe vorher Zwift und andere Apps ganz. Tippe auf Laufband verbinden und wähle das Laufband aus der Liste. Das Laufband verbindet sich meist nur mit einem Gerät gleichzeitig.</p>
-</main>
+</div>
 
 <script>
 (function () {
+  'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var s = { speed: 0, incline: 0, dist: 0, time: 0, hr: null, kcal: 0 };
-  var hist = [];
-  var startedAt = null, lastTick = null, demoTimer = null, deviceTime = false, deviceDist = false;
-  var wakeLock = null;
-  var ZONE_COLORS = ['var(--z1)', 'var(--z2)', 'var(--z3)', 'var(--z4)', 'var(--z5)'];
-  var ZONE_NAMES = ['Zone 1 · Locker', 'Zone 2 · Grundlage', 'Zone 3 · Tempo', 'Zone 4 · Schwelle', 'Zone 5 · Maximal'];
-  var ZONE_FROM = [0.5, 0.6, 0.7, 0.8, 0.9];
-
-  function getMax() {
-    var v = parseInt($('hrMax').value, 10);
-    return v > 100 ? v : 188;
+  var NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
   }
-  try { var saved = localStorage.getItem('lbl-hrmax'); if (saved) $('hrMax').value = saved; } catch (e) {}
-  $('hrMax').addEventListener('change', function () {
-    try { localStorage.setItem('lbl-hrmax', String(getMax())); } catch (e) {}
-    buildZones(); render();
-  });
-
-  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function dec(v, d) { return v.toFixed(d).replace('.', ','); }
+  function fmtSec(sec) { sec = Math.round(sec); var m = Math.floor(sec / 60); return m + ':' + pad2(sec - m * 60); }
   function fmtTime(t) {
     t = Math.max(0, Math.round(t));
     var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
-    return h > 0 ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
+    return h > 0 ? h + ':' + pad2(m) + ':' + pad2(sec) : m + ':' + pad2(sec);
   }
-  function fmtPace(speed) {
-    if (!speed || speed < 0.5) return '--:--';
-    var p = 60 / speed, m = Math.floor(p), sec = Math.round((p - m) * 60);
-    if (sec === 60) { m += 1; sec = 0; }
-    return m + ':' + pad(sec);
+  function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+  // ---- Zonen ----
+  // Pace-Zonen nach Jack Daniels (Sekunden pro km, langsam nach schnell): Langsam, E, M, T, I, R
+  var PACE_SLOW = 360, PACE_FAST = 200;
+  var PACE_EDGES = [360, 324, 287, 254.5, 237.5, 220.25, 200];
+  var PACE_LET = ['', 'E', 'M', 'T', 'I', 'R'];
+  var PACE_NAME = ['Langsam', 'Easy', 'Marathon', 'Threshold', 'Interval', 'Repetition'];
+  var HR_NAME = ['Unter Zone 1', 'Zone 1 · Erholung', 'Zone 2 · Grundlage', 'Zone 3 · Tempo', 'Zone 4 · Schwelle', 'Zone 5 · Maximal'];
+  function paceZone(p) { for (var i = 0; i < 6; i++) { if (p > PACE_EDGES[i + 1]) return i; } return 5; }
+  function paceFrac(p) { return clamp((PACE_SLOW - p) / (PACE_SLOW - PACE_FAST), 0, 1); }
+  function getMax() { var v = parseInt($('hrMax').value, 10); return v > 100 ? v : 188; }
+  function hrEdges() { var m = getMax(); return [0.40 * m, 0.5 * m, 0.6 * m, 0.7 * m, 0.8 * m, 0.9 * m, 1.02 * m]; }
+  function hrZone(hr) { var f = hr / getMax(); if (f < 0.5) return 0; return Math.min(5, Math.floor((f - 0.5) / 0.1 + 1e-9) + 1); }
+  function hrFrac(hr) { var e = hrEdges(); return clamp((hr - e[0]) / (e[6] - e[0]), 0, 1); }
+
+  // ---- Zustand ----
+  var s = { speed: 0, incline: 0, dist: 0, time: 0, hr: null, kcal: 0, elev: 0 };
+  var hist = [], hrSum = 0, hrN = 0, hrPeak = 0, zoneSec = [0, 0, 0, 0, 0, 0], paceZoneSec = [0, 0, 0, 0, 0, 0];
+  var startedAt = null, lastTick = null, wakeLock = null;
+  var deviceTime = false, deviceDist = false, deviceElev = false, hrFromStrap = false;
+  var demoTimer = null, connT = false, connH = false, connecting = false;
+  var activePage = 0, win = 300;
+
+  try { var sv = localStorage.getItem('lbl-hrmax'); if (sv) $('hrMax').value = sv; } catch (e) {}
+
+  // ---- Rund-Messer ----
+  var CX = 180, CY = 190, R = 160, SW = 16, RL = 133, DIM = 0.3;
+  var CAP = (SW / 2) / R, GAP = 0.03;
+  function theta(half, f) { return half === 'top' ? Math.PI + f * Math.PI : Math.PI - f * Math.PI; }
+  function pt(r, th) { return [CX + r * Math.cos(th), CY + r * Math.sin(th)]; }
+  function segPath(half, f1, f2) {
+    var inset = (CAP + GAP / 2) / Math.PI;
+    var a = pt(R, theta(half, f1 + inset)), b = pt(R, theta(half, f2 - inset));
+    return 'M' + a[0].toFixed(2) + ' ' + a[1].toFixed(2) + ' A' + R + ' ' + R + ' 0 0 ' + (half === 'top' ? 1 : 0) + ' ' + b[0].toFixed(2) + ' ' + b[1].toFixed(2);
   }
-  function zoneIndex(hr) {
-    var f = hr / getMax();
-    if (f < ZONE_FROM[0]) return -1;
-    var z = 0;
-    for (var i = 0; i < 5; i++) if (f >= ZONE_FROM[i]) z = i;
-    return z;
+  var paceSegs = [], paceLabs = [], hrSegs = [], hrLabs = [];
+  function buildRing(group, half, fracs, prefix, labels, segsOut, labsOut) {
+    group.textContent = '';
+    segsOut.length = 0; labsOut.length = 0;
+    for (var i = 0; i < fracs.length - 1; i++) {
+      var p = svgEl('path', { d: segPath(half, fracs[i], fracs[i + 1]), fill: 'none', 'stroke-width': SW, 'stroke-linecap': 'round' }, group);
+      p.style.stroke = 'var(--' + prefix + i + ')';
+      p.style.opacity = DIM;
+      p.style.transition = 'opacity .3s';
+      segsOut.push(p);
+      var t = null;
+      if (labels[i]) {
+        var q = pt(RL, theta(half, (fracs[i] + fracs[i + 1]) / 2));
+        t = svgEl('text', { x: q[0].toFixed(1), y: (q[1] + 4).toFixed(1), 'class': 'seglab' }, group);
+        t.textContent = labels[i];
+      }
+      labsOut.push(t);
+    }
+  }
+  function buildPace() {
+    var f = PACE_EDGES.map(function (e) { return (PACE_SLOW - e) / (PACE_SLOW - PACE_FAST); });
+    buildRing($('gPace'), 'top', f, 'p', PACE_LET, paceSegs, paceLabs);
+  }
+  function buildHr() {
+    var e = hrEdges();
+    var f = e.map(function (v) { return (v - e[0]) / (e[6] - e[0]); });
+    buildRing($('gHr'), 'bottom', f, 'h', ['', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5'], hrSegs, hrLabs);
   }
 
-  function buildZones() {
-    var z = $('zones'), l = $('zoneLabels'), max = getMax();
-    z.innerHTML = ''; l.innerHTML = '';
-    for (var i = 0; i < 5; i++) {
-      var b = document.createElement('i');
-      b.style.setProperty('--zc', ZONE_COLORS[i]);
-      z.appendChild(b);
-      var sp = document.createElement('span');
-      sp.textContent = Math.round(ZONE_FROM[i] * max);
-      l.appendChild(sp);
+  var mk = { P: { v: null, g: $('mP') }, H: { v: null, g: $('mH') } };
+  var tgt = { P: null, H: null };
+  function moveMarker(m, target, half) {
+    if (target === null) { if (m.v !== null) { m.v = null; m.g.style.display = 'none'; } return; }
+    if (m.v === null) { m.v = target; m.g.style.display = ''; }
+    else if (Math.abs(target - m.v) > 0.0004) { m.v += (target - m.v) * 0.18; }
+    else { m.v = target; }
+    var q = pt(R, theta(half, m.v));
+    m.g.setAttribute('transform', 'translate(' + q[0].toFixed(2) + ' ' + q[1].toFixed(2) + ')');
+  }
+  function frame() {
+    moveMarker(mk.P, tgt.P, 'top');
+    moveMarker(mk.H, tgt.H, 'bottom');
+    if (activePage === 2) renderLaps();
+    requestAnimationFrame(frame);
+  }
+
+  function paintRing(segs, labs, active, prefix) {
+    for (var i = 0; i < segs.length; i++) {
+      segs[i].style.opacity = active < 0 ? 0.45 : (i === active ? 1 : DIM);
+      if (labs[i]) labs[i].style.fill = (i === active) ? 'var(--' + prefix + i + ')' : 'var(--muted)';
     }
   }
 
-  function setStatus(state, text) {
-    $('status').setAttribute('data-state', state);
-    $('statusText').textContent = text;
+  function updateGauge() {
+    var hasSpeed = s.speed >= 2;
+    var p = hasSpeed ? 3600 / s.speed : 0;
+    var zp = hasSpeed ? paceZone(p) : -1;
+    $('tPace').textContent = hasSpeed ? fmtSec(p) : '--:--';
+    $('tKmh').textContent = dec(s.speed, 1) + ' km/h';
+    var zl = $('zlP');
+    if (zp >= 0) {
+      zl.textContent = PACE_LET[zp] ? (PACE_LET[zp] + ' · ' + PACE_NAME[zp].toUpperCase()) : 'LANGSAM';
+      zl.style.fill = zp === 0 ? 'var(--muted)' : 'var(--p' + zp + ')';
+    } else { zl.textContent = 'PACE'; zl.style.fill = 'var(--muted)'; }
+    paintRing(paceSegs, paceLabs, zp, 'p');
+    tgt.P = hasSpeed ? paceFrac(p) : null;
+    if (zp >= 0) $('mPd').style.fill = 'var(--p' + zp + ')';
+
+    var hasHr = s.hr !== null && s.hr > 0;
+    var zh = hasHr ? hrZone(s.hr) : -1;
+    $('tHr').textContent = hasHr ? Math.round(s.hr) : '--';
+    var hl = $('zlH');
+    if (zh >= 0) {
+      hl.textContent = HR_NAME[zh].toUpperCase();
+      hl.style.fill = zh === 0 ? 'var(--muted)' : 'var(--h' + zh + ')';
+    } else { hl.textContent = 'PULS'; hl.style.fill = 'var(--muted)'; }
+    paintRing(hrSegs, hrLabs, zh, 'h');
+    tgt.H = hasHr ? hrFrac(s.hr) : null;
+    if (zh >= 0) $('mHd').style.fill = 'var(--h' + zh + ')';
   }
 
   function render() {
-    $('vSpeed').textContent = s.speed.toFixed(1);
-    $('vPace').textContent = fmtPace(s.speed);
+    updateGauge();
     $('vTime').textContent = fmtTime(s.time);
-    $('vDist').textContent = (s.dist / 1000).toFixed(2);
-    $('vInc').textContent = s.incline.toFixed(1);
+    $('vDist').textContent = dec(s.dist / 1000, 2);
     $('vKcal').textContent = Math.round(s.kcal);
-    var hasHr = s.hr !== null && s.hr > 0;
-    $('vHr').textContent = hasHr ? Math.round(s.hr) : '--';
-    var zi = hasHr ? zoneIndex(s.hr) : -2;
-    $('zoneName').textContent = !hasHr ? 'Keine Pulsdaten' : (zi < 0 ? 'Unter Zone 1' : ZONE_NAMES[zi]);
-    $('zoneName').style.color = zi >= 0 ? ZONE_COLORS[zi] : '';
-    var bars = $('zones').children;
-    for (var i = 0; i < bars.length; i++) {
-      bars[i].className = (zi >= 0 && i <= zi ? 'on' : '') + (i === zi ? ' cur' : '');
-    }
-    drawChart();
+    $('vInc').textContent = dec(s.incline, 1);
+    $('vElev').textContent = Math.round(s.elev);
   }
 
-  function tick(now) {
-    if (lastTick === null) { lastTick = now; return; }
-    var dt = (now - lastTick) / 1000;
-    lastTick = now;
+  // ---- Verlauf ----
+  function advance(dt, ts) {
     if (s.speed > 0.3) {
       if (!deviceTime) s.time += dt;
       if (!deviceDist) s.dist += s.speed / 3.6 * dt;
+      if (!deviceElev) s.elev += s.speed / 3.6 * dt * Math.max(s.incline, 0) / 100;
+      if (s.hr) {
+        hrSum += s.hr * dt; hrN += dt;
+        if (s.hr > hrPeak) hrPeak = s.hr;
+        zoneSec[hrZone(s.hr)] += dt;
+      }
     }
-    hist.push({ t: now, speed: s.speed, hr: s.hr });
-    var cutoff = now - 300000;
-    while (hist.length && hist[0].t < cutoff) hist.shift();
-    render();
+    if (s.speed >= 2) paceZoneSec[paceZone(3600 / s.speed)] += dt;
+    if (lap.run && s.hr > 0) { lap.hrSum += s.hr * dt; lap.hrN += dt; if (s.hr > lap.hrMax) lap.hrMax = s.hr; }
+    hist.push({ t: ts, speed: s.speed, hr: s.hr, d: s.dist });
+    if (hist.length > 14400) hist.shift();
   }
-  setInterval(function () { if (startedAt !== null) tick(Date.now()); }, 1000);
 
-  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-  function drawChart() {
-    var c = $('chart'), dpr = window.devicePixelRatio || 1;
-    var w = c.clientWidth, h = c.clientHeight;
-    if (!w || !h) return;
-    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  function chartCtx(c) {
+    var dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) return null;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     var g = c.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    var line = css('--line'), muted = css('--muted'), acc = css('--accent'), red = css('--z5');
-    var padL = 30, padR = 30, padT = 8, padB = 8, iw = w - padL - padR, ih = h - padT - padB;
-    g.font = '11px Inter, system-ui, sans-serif';
-    g.lineWidth = 1;
-    for (var k = 0; k <= 2; k++) {
-      var y = padT + ih * k / 2;
-      g.strokeStyle = line; g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke();
+    return { g: g, w: w, h: h };
+  }
+  function winRange() {
+    var last = hist.length ? hist[hist.length - 1].t : Date.now();
+    var first = hist.length ? hist[0].t : last - 60000;
+    var span = win > 0 ? win * 1000 : Math.max(60000, last - first);
+    return { t0: last - span, t1: last, span: span };
+  }
+  function drawTrend(kind) {
+    var c = $(kind === 'pace' ? 'cPace' : 'cHr'), cc = chartCtx(c);
+    if (!cc) return;
+    var g = cc.g, w = cc.w, h = cc.h;
+    var padL = 38, padR = 20, padT = 8, padB = 20, iw = w - padL - padR, ih = h - padT - padB;
+    var muted = cssv('--muted'), fg = cssv('--fg'), surf = cssv('--surface');
+    var edges, lo, hi, yv, prefix, letters, ticks, fmt;
+    if (kind === 'pace') {
+      edges = PACE_EDGES; lo = PACE_FAST; hi = PACE_SLOW; prefix = '--p';
+      yv = function (v) { return padT + ih * clamp((v - lo) / (hi - lo), 0, 1); };
+      letters = PACE_LET; ticks = [210, 240, 270, 300, 330]; fmt = fmtSec;
+    } else {
+      edges = hrEdges(); lo = edges[0]; hi = edges[6]; prefix = '--h';
+      yv = function (v) { return padT + ih * (1 - clamp((v - lo) / (hi - lo), 0, 1)); };
+      letters = ['', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5']; ticks = [edges[1], edges[2], edges[3], edges[4], edges[5]];
+      fmt = function (v) { return String(Math.round(v)); };
     }
-    if (hist.length < 2) {
+    for (var i = 0; i < 6; i++) {
+      var ya = yv(edges[i]), yb = yv(edges[i + 1]);
+      g.globalAlpha = i === 0 ? 0.10 : 0.17;
+      g.fillStyle = cssv(prefix + i);
+      g.fillRect(padL, Math.min(ya, yb), iw, Math.abs(ya - yb));
+      g.globalAlpha = 1;
+      if (letters[i]) {
+        g.fillStyle = cssv(prefix + i); g.font = '700 10px ' + cssv('--font');
+        g.textAlign = 'left'; g.fillText(letters[i], w - padR + 4, (ya + yb) / 2 + 3.5);
+      }
+    }
+    g.font = '500 11px ' + cssv('--num'); g.textAlign = 'right'; g.fillStyle = muted;
+    for (var k = 0; k < ticks.length; k++) { g.fillText(fmt(ticks[k]), padL - 6, yv(ticks[k]) + 4); }
+    var r = winRange();
+    g.textAlign = 'left'; g.fillText(win > 0 ? '\u2212' + fmtTime(win) : 'Start', padL, h - 5);
+    g.textAlign = 'right'; g.fillText('jetzt', w - padR, h - 5);
+
+    var i0 = hist.length; while (i0 > 0 && hist[i0 - 1].t >= r.t0) i0--;
+    var n = hist.length - i0, step = Math.max(1, Math.floor(n / (iw * 1.2)));
+    g.strokeStyle = fg; g.lineWidth = 2.5; g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath();
+    var open = false, lx = null, ly = null, any = false;
+    for (var j = i0; j < hist.length; j += step) {
+      var smp = hist[j], v;
+      if (kind === 'pace') v = smp.speed >= 2 ? 3600 / smp.speed : null; else v = smp.hr > 0 ? smp.hr : null;
+      if (v === null) { open = false; continue; }
+      var x = padL + iw * (smp.t - r.t0) / r.span, y = yv(v);
+      if (!open) { g.moveTo(x, y); open = true; } else g.lineTo(x, y);
+      lx = x; ly = y; any = true;
+    }
+    g.stroke();
+    if (any) {
+      g.fillStyle = surf; g.beginPath(); g.arc(lx, ly, 6, 0, 6.2832); g.fill();
+      g.fillStyle = fg; g.beginPath(); g.arc(lx, ly, 3.5, 0, 6.2832); g.fill();
+    } else {
+      g.fillStyle = muted; g.textAlign = 'center'; g.font = '500 13px ' + cssv('--font');
+      g.fillText('Noch keine Daten', padL + iw / 2, padT + ih / 2 + 4);
+    }
+  }
+
+  // ---- Analyse ----
+  function makeBar(bar, leg, pre, labels, idp) {
+    var i, j;
+    for (i = 0; i < 6; i++) { var b = document.createElement('i'); b.style.background = 'var(--' + pre + i + ')'; bar.appendChild(b); }
+    for (j = 1; j <= 5; j++) {
+      var d = document.createElement('div');
+      d.innerHTML = '<b style="color:var(--' + pre + j + ')">' + labels[j] + '</b><span id="' + idp + j + '">0:00</span>';
+      leg.appendChild(d);
+    }
+  }
+  var zBar = $('zBar'), pBar = $('pBar');
+  makeBar(zBar, $('zLeg'), 'h', ['', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5'], 'zt');
+  makeBar(pBar, $('pLeg'), 'p', ['', 'E', 'M', 'T', 'I', 'R'], 'pt');
+
+  // Aerobic Decoupling (Pa:HR): Meter pro Herzschlag, 1. gegen 2. Hälfte nach dem Warm-up
+  function analyze() {
+    var pts = [], prev = null, total = 0, i;
+    for (i = 0; i < hist.length; i++) {
+      var hh = hist[i], w = prev === null ? 1 : clamp((hh.t - prev) / 1000, 0, 5);
+      prev = hh.t;
+      if (hh.speed >= 2 && hh.hr > 0) { total += w; pts.push({ rt: total, v: hh.speed * 1000 / 60, hr: hh.hr, w: w }); }
+    }
+    var res = { ok: false, total: total, pts: pts, efAll: 0 };
+    if (total < 60) return res;
+    var sv = 0, sh = 0;
+    for (i = 0; i < pts.length; i++) { sv += pts[i].v * pts[i].w; sh += pts[i].hr * pts[i].w; }
+    res.efAll = (sv / total) / (sh / total);
+    if (total < 900) return res;
+    var skip = total >= 1200 ? 300 : 180, mid = skip + (total - skip) / 2;
+    var a = { w: 0, v: 0, hr: 0 }, b = { w: 0, v: 0, hr: 0 }, aw = 0, av = 0, av2 = 0;
+    for (i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      if (p.rt <= skip) continue;
+      var tg = p.rt <= mid ? a : b;
+      tg.w += p.w; tg.v += p.v * p.w; tg.hr += p.hr * p.w;
+      aw += p.w; av += p.v * p.w; av2 += p.v * p.v * p.w;
+    }
+    if (a.w < 60 || b.w < 60) return res;
+    a.v /= a.w; a.hr /= a.w; b.v /= b.w; b.hr /= b.w;
+    a.ef = a.v / a.hr; b.ef = b.v / b.hr;
+    var mean = av / aw, sd = Math.sqrt(Math.max(0, av2 / aw - mean * mean));
+    res.ok = true; res.a = a; res.b = b; res.skip = skip; res.mid = mid;
+    res.drift = (a.ef - b.ef) / a.ef * 100;
+    res.cv = sd / mean; res.sdp = 60000 / mean * res.cv;
+    return res;
+  }
+
+  function drawDrift(an) {
+    var c = $('cDrift'), cc = chartCtx(c);
+    if (!cc) return;
+    var g = cc.g, w = cc.w, h = cc.h;
+    var padL = 38, padR = 12, padT = 10, padB = 20, iw = w - padL - padR, ih = h - padT - padB;
+    var muted = cssv('--muted'), acc = cssv('--accent'), fg = cssv('--fg'), surf = cssv('--surface');
+    var pts = an.pts, n = pts.length, i;
+    g.font = '500 11px ' + cssv('--num');
+    if (n < 40) {
       g.fillStyle = muted; g.textAlign = 'center';
-      g.fillText('Der Verlauf erscheint, sobald Daten ankommen.', w / 2, h / 2);
+      g.fillText('Der Verlauf erscheint nach den ersten Minuten.', w / 2, h / 2);
       return;
     }
-    var sMin = 0, sMax = 20, hMin = 60, hMax = getMax();
-    var t1 = hist[hist.length - 1].t, t0 = t1 - 300000;
-    function X(t) { return padL + iw * (t - t0) / 300000; }
-    g.textAlign = 'right'; g.fillStyle = acc;
-    g.fillText('20', padL - 6, padT + 4); g.fillText('10', padL - 6, padT + ih / 2 + 4); g.fillText('0', padL - 6, padT + ih + 4);
-    g.textAlign = 'left'; g.fillStyle = red;
-    g.fillText(String(hMax), w - padR + 6, padT + 4);
-    g.fillText(String(Math.round((hMax + hMin) / 2)), w - padR + 6, padT + ih / 2 + 4);
-    g.fillText(String(hMin), w - padR + 6, padT + ih + 4);
-    function path(key, lo, hi, color, width) {
-      g.strokeStyle = color; g.lineWidth = width; g.lineJoin = 'round'; g.beginPath();
-      var open = false;
-      hist.forEach(function (p) {
-        var v = p[key];
-        if (v === null || v <= 0) { open = false; return; }
-        var y = padT + ih * (1 - Math.min(1, Math.max(0, (v - lo) / (hi - lo))));
-        if (!open) { g.moveTo(X(p.t), y); open = true; } else g.lineTo(X(p.t), y);
-      });
-      g.stroke();
+    var N = 90, q = [], sum = 0, ef = new Array(n);
+    for (i = 0; i < n; i++) { var e = pts[i].v / pts[i].hr; q.push(e); sum += e; if (q.length > N) sum -= q.shift(); ef[i] = sum / q.length; }
+    var from = Math.min(30, n - 1), lo = Infinity, hi = -Infinity;
+    for (i = from; i < n; i++) { if (ef[i] < lo) lo = ef[i]; if (ef[i] > hi) hi = ef[i]; }
+    if (an.ok) { lo = Math.min(lo, an.a.ef, an.b.ef); hi = Math.max(hi, an.a.ef, an.b.ef); }
+    var pv = Math.max((hi - lo) * 0.18, 0.01); lo -= pv; hi += pv;
+    var total = pts[n - 1].rt;
+    function X(rt) { return padL + iw * rt / total; }
+    function Y(v) { return padT + ih * (1 - (v - lo) / (hi - lo)); }
+    g.lineWidth = 1; g.strokeStyle = cssv('--line'); g.fillStyle = muted; g.textAlign = 'right';
+    for (var k = 0; k < 3; k++) {
+      var tv = lo + (hi - lo) * k / 2, ty = Y(tv);
+      g.beginPath(); g.moveTo(padL, ty); g.lineTo(w - padR, ty); g.stroke();
+      g.fillText(dec(tv, 2), padL - 6, ty + 4);
     }
-    path('hr', hMin, hMax, red, 2);
-    path('speed', sMin, sMax, acc, 2.5);
+    var skip = an.ok ? an.skip : (total >= 1200 ? 300 : 180);
+    if (skip < total) {
+      g.globalAlpha = 0.07; g.fillStyle = fg; g.fillRect(padL, padT, X(skip) - padL, ih); g.globalAlpha = 1;
+      g.fillStyle = muted; g.textAlign = 'left'; g.fillText('Warm-up', padL + 4, padT + 12);
+    }
+    if (an.ok) {
+      var sevc = cssv(an.drift <= 5 ? '--h2' : (an.drift <= 10 ? '--h4' : '--h5'));
+      g.lineWidth = 2; g.setLineDash([6, 4]);
+      g.strokeStyle = muted; g.beginPath(); g.moveTo(X(an.skip), Y(an.a.ef)); g.lineTo(X(an.mid), Y(an.a.ef)); g.stroke();
+      g.strokeStyle = sevc; g.beginPath(); g.moveTo(X(an.mid), Y(an.b.ef)); g.lineTo(X(total), Y(an.b.ef)); g.stroke();
+      g.setLineDash([2, 4]); g.lineWidth = 1; g.strokeStyle = muted;
+      g.beginPath(); g.moveTo(X(an.mid), padT); g.lineTo(X(an.mid), padT + ih); g.stroke();
+      g.setLineDash([]);
+    }
+    var lx = X(pts[n - 1].rt), ly = Y(ef[n - 1]);
+    var step = Math.max(1, Math.floor((n - from) / (iw * 1.2)));
+    g.strokeStyle = acc; g.lineWidth = 2.5; g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath();
+    for (i = from; i < n; i += step) { var x = X(pts[i].rt), y = Y(ef[i]); if (i === from) g.moveTo(x, y); else g.lineTo(x, y); }
+    g.lineTo(lx, ly);
+    g.stroke();
+    g.fillStyle = surf; g.beginPath(); g.arc(lx, ly, 6, 0, 6.2832); g.fill();
+    g.fillStyle = acc; g.beginPath(); g.arc(lx, ly, 3.5, 0, 6.2832); g.fill();
+    g.fillStyle = muted;
+    g.textAlign = 'left'; g.fillText('Start', padL, h - 5);
+    g.textAlign = 'right'; g.fillText('jetzt', w - padR, h - 5);
   }
-  window.addEventListener('resize', drawChart);
 
-  // ---- Web Bluetooth ----
+  function fillDrift(an) {
+    var num = $('dNum'), chip = $('dChip');
+    if (an.ok) {
+      var d = an.drift, sev = d <= 5 ? 2 : (d <= 10 ? 4 : 5);
+      num.textContent = (d > 0.05 ? '+' : (d < -0.05 ? '\u2212' : '')) + dec(Math.abs(d), 1) + ' %';
+      num.style.color = 'var(--h' + sev + ')';
+      chip.textContent = d <= 5 ? 'Stabil' : (d <= 10 ? 'Leichter Drift' : 'Deutlicher Drift');
+      chip.style.color = 'var(--h' + sev + ')';
+      $('dTxt').textContent = 'Ø Puls ' + Math.round(an.a.hr) + ' \u2192 ' + Math.round(an.b.hr) + ' bpm bei Ø Pace ' + fmtSec(60000 / an.a.v) + ' \u2192 ' + fmtSec(60000 / an.b.v);
+      $('dA').textContent = dec(an.a.ef, 2);
+      $('dB').textContent = dec(an.b.ef, 2);
+      var dh = an.b.hr - an.a.hr;
+      $('dD').textContent = (dh >= 0 ? '+' : '\u2212') + Math.abs(Math.round(dh));
+      $('dNote').textContent = an.cv > 0.1
+        ? 'Das Tempo schwankte stark. Der Drift sagt dann wenig aus, am besten passt er zu gleichmäßigen Dauerläufen.'
+        : 'Vergleich der 2. mit der 1. Hälfte, ohne die ersten ' + Math.round(an.skip / 60) + ' Minuten Warm-up. Unter 5 % gilt als stabile Ausdauer, über 10 % als deutlicher Drift.';
+    } else {
+      num.textContent = '--'; num.style.color = '';
+      chip.textContent = 'Wartet'; chip.style.color = '';
+      $('dTxt').textContent = an.total < 900 ? 'Aussagekräftig ab etwa 15 Minuten Laufzeit. Bisher ' + fmtTime(an.total) + '.' : 'Zu wenige Daten in einer Hälfte.';
+      $('dA').textContent = '--'; $('dB').textContent = '--'; $('dD').textContent = '--';
+      $('dNote').textContent = 'Der Drift vergleicht die Meter pro Herzschlag in der 1. und 2. Hälfte nach dem Warm-up. Unter 5 % gilt als stabile Ausdauer.';
+    }
+  }
+
+  function kmSplits() {
+    var out = [], mt = 0, prevT = null, prevD = 0, nextKm = 1000, startMt = 0, i;
+    for (i = 0; i < hist.length; i++) {
+      var hh = hist[i], w = prevT === null ? 0 : clamp((hh.t - prevT) / 1000, 0, 5);
+      var mt0 = mt;
+      if (hh.speed >= 0.3) mt += w;
+      if (prevT === null) { nextKm = (Math.floor(hh.d / 1000) + 1) * 1000; }
+      else {
+        while (hh.d >= nextKm && hh.d > prevD) {
+          var f = (nextKm - prevD) / (hh.d - prevD), tm = mt0 + f * (mt - mt0);
+          out.push({ label: String(nextKm / 1000), p: tm - startMt, full: true });
+          startMt = tm; nextKm += 1000;
+        }
+      }
+      prevT = hh.t; prevD = hh.d;
+    }
+    var rest = prevD - (nextKm - 1000);
+    if (rest >= 100 && mt - startMt > 10) out.push({ label: dec(rest / 1000, 1), p: (mt - startMt) / (rest / 1000), full: false });
+    return out;
+  }
+
+  function renderKm() {
+    var sp = kmSplits(), el = $('kmList'), html = '', i;
+    if (!sp.length) { html = '<p class="empty">Der erste Kilometer ist noch nicht voll.</p>'; }
+    else {
+      var lo = Infinity, hi = -Infinity, best = -1;
+      for (i = 0; i < sp.length; i++) {
+        if (sp[i].p < lo) lo = sp[i].p;
+        if (sp[i].p > hi) hi = sp[i].p;
+        if (sp[i].full && (best < 0 || sp[i].p < sp[best].p)) best = i;
+      }
+      for (i = 0; i < sp.length; i++) {
+        var x = sp[i], z = paceZone(x.p), wd = 100 - 45 * (x.p - lo) / Math.max(hi - lo, 30);
+        html += '<div class="kr' + (x.full ? '' : ' part') + (i === best && sp.length > 2 ? ' best' : '') + '"><span class="kn">' + x.label + '</span><span class="kb"><i style="width:' + wd.toFixed(1) + '%;background:var(--p' + z + ')"></i></span><span class="kp">' + fmtSec(x.p) + '</span></div>';
+      }
+    }
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  }
+
+  function updateStats(an) {
+    $('sPace').textContent = s.dist > 50 && s.time > 0 ? fmtSec(s.time / (s.dist / 1000)) : '--:--';
+    $('sHr').textContent = hrN > 0 ? Math.round(hrSum / hrN) : '--';
+    $('sMax').textContent = hrPeak > 0 ? Math.round(hrPeak) : '--';
+    $('sEf').textContent = an.efAll ? dec(an.efAll, 2) : '--';
+    if (an.ok) {
+      var diff = 60000 / an.b.v - 60000 / an.a.v;
+      $('sSplit').textContent = (diff > 0.5 ? '+' : (diff < -0.5 ? '\u2212' : '')) + Math.round(Math.abs(diff)) + ' s';
+      $('sSd').textContent = '\u00b1' + Math.round(an.sdp) + ' s';
+    } else { $('sSplit').textContent = '--'; $('sSd').textContent = '--'; }
+    for (var i = 0; i < 6; i++) { zBar.children[i].style.flexGrow = zoneSec[i]; pBar.children[i].style.flexGrow = paceZoneSec[i]; }
+    for (var j = 1; j <= 5; j++) { $('zt' + j).textContent = fmtTime(zoneSec[j]); $('pt' + j).textContent = fmtTime(paceZoneSec[j]); }
+  }
+
+  function drawTrends() {
+    var an = analyze();
+    drawDrift(an); fillDrift(an);
+    drawTrend('pace'); drawTrend('hr');
+    renderKm(); updateStats(an);
+  }
+
+  function tick() {
+    var now = Date.now(), dt = lastTick === null ? 1 : (now - lastTick) / 1000;
+    lastTick = now;
+    advance(dt, now);
+    render();
+    if (activePage === 1) drawTrends();
+  }
+  setInterval(function () { if (startedAt !== null) tick(); }, 1000);
+
+  // ---- Status und Sheet ----
+  function setMsg(t) { $('msg').textContent = t; }
+  function refreshStatus() {
+    var st, tx;
+    if (demoTimer) { st = 'demo'; tx = 'Demo'; }
+    else if (connT || connH) { st = 'live'; tx = (connT ? 'Laufband' : '') + (connT && connH ? ' + ' : '') + (connH ? 'Puls' : ''); }
+    else if (connecting) { st = 'busy'; tx = 'Verbinde …'; }
+    else { st = 'off'; tx = 'Verbinden'; }
+    $('statusBtn').setAttribute('data-state', st);
+    $('statusText').textContent = tx;
+    $('btnDemo').textContent = demoTimer ? 'Demo beenden' : 'Demo starten';
+  }
+  function openSheet() {
+    $('sheet').classList.add('open'); $('backdrop').classList.add('open'); $('sheet').setAttribute('aria-hidden', 'false');
+    setTimeout(function () { try { $('btnTread').focus({ preventScroll: true }); } catch (e) {} }, 340);
+  }
+  function closeSheet() {
+    $('sheet').classList.remove('open'); $('backdrop').classList.remove('open'); $('sheet').setAttribute('aria-hidden', 'true');
+  }
+  $('statusBtn').addEventListener('click', openSheet);
+  $('gearBtn').addEventListener('click', openSheet);
+  $('shClose').addEventListener('click', closeSheet);
+  $('backdrop').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+
+  $('hrMax').addEventListener('change', function () {
+    try { localStorage.setItem('lbl-hrmax', String(getMax())); } catch (e) {}
+    buildHr(); render(); drawTrends();
+  });
+
+  function applyTheme(t) {
+    var r = document.documentElement;
+    if (t === 'light' || t === 'dark') r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+    var bs = $('themeSeg').children;
+    for (var i = 0; i < bs.length; i++) bs[i].className = bs[i].getAttribute('data-t') === t ? 'on' : '';
+    drawTrends();
+  }
+  $('themeSeg').addEventListener('click', function (e) {
+    var t = e.target.getAttribute && e.target.getAttribute('data-t');
+    if (!t) return;
+    try { localStorage.setItem('lbl-theme', t); } catch (er) {}
+    applyTheme(t);
+  });
+  try { var th = localStorage.getItem('lbl-theme'); if (th === 'light' || th === 'dark') applyTheme(th); } catch (e) {}
+  try { new MutationObserver(function () { drawTrends(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) {}
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { drawTrends(); }); } catch (e) {}
+
+  var fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  if (fsOk) {
+    $('fsRow').hidden = false;
+    $('btnFs').addEventListener('click', function () {
+      var d = document, el = d.documentElement;
+      if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+      else { var f = el.requestFullscreen || el.webkitRequestFullscreen; if (f) { try { var pr = f.call(el); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} } }
+    });
+  }
+
+  // Pager und Tabs
+  var pager = $('pager');
+  function syncTabs() {
+    var bs = $('tabSeg').children;
+    for (var i = 0; i < bs.length; i++) bs[i].className = i === activePage ? 'on' : '';
+  }
+  pager.addEventListener('scroll', function () {
+    var p = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
+    if (p !== activePage) { activePage = p; syncTabs(); if (p === 1) drawTrends(); if (p === 2) { renderLapList(); renderLaps(); } }
+  }, { passive: true });
+  $('tabSeg').addEventListener('click', function (e) {
+    var p = e.target.getAttribute && e.target.getAttribute('data-p');
+    if (p === null || p === undefined) return;
+    pager.scrollTo({ left: parseInt(p, 10) * pager.clientWidth, behavior: 'smooth' });
+  });
+  $('winSeg').addEventListener('click', function (e) {
+    var w = e.target.getAttribute && e.target.getAttribute('data-w');
+    if (w === null || w === undefined) return;
+    win = parseInt(w, 10);
+    var bs = $('winSeg').children;
+    for (var i = 0; i < bs.length; i++) bs[i].className = bs[i].getAttribute('data-w') === w ? 'on' : '';
+    drawTrends();
+  });
+  window.addEventListener('resize', drawTrends);
+
+  // ---- Bluetooth ----
   function ensureStarted() {
     if (startedAt === null) { startedAt = Date.now(); lastTick = Date.now(); }
+    requestWake();
+  }
+  function requestWake() {
     if ('wakeLock' in navigator && !wakeLock) {
       navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; l.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {});
     }
   }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && startedAt !== null) requestWake(); });
 
   function parseTreadmill(dv) {
     var o = 0, flags = dv.getUint16(o, true); o += 2;
@@ -300,21 +866,28 @@
     if (flags & 2) o += 2;
     if (flags & 4) { deviceDist = true; s.dist = dv.getUint8(o) | (dv.getUint8(o + 1) << 8) | (dv.getUint8(o + 2) << 16); o += 3; }
     if (flags & 8) { s.incline = dv.getInt16(o, true) / 10; o += 4; }
-    if (flags & 16) o += 4;
+    if (flags & 16) { deviceElev = true; s.elev = dv.getUint16(o, true) / 10; o += 4; }
     if (flags & 32) o += 1;
     if (flags & 64) o += 1;
-    if (flags & 128) { s.kcal = dv.getUint16(o, true); o += 5; }
+    if (flags & 128) { var kc = dv.getUint16(o, true); if (kc !== 0xFFFF) s.kcal = kc; o += 5; }
     if (flags & 256) { var hr = dv.getUint8(o); o += 1; if (hr > 0 && !hrFromStrap) s.hr = hr; }
     if (flags & 512) o += 1;
     if (flags & 1024) { deviceTime = true; s.time = dv.getUint16(o, true); o += 2; }
     ensureStarted();
     render();
   }
-  var hrFromStrap = false;
   function parseHr(dv) {
     var flags = dv.getUint8(0);
     s.hr = (flags & 1) ? dv.getUint16(1, true) : dv.getUint8(1);
     hrFromStrap = true;
+    ensureStarted();
+    render();
+  }
+  function parseRsc(dv) {
+    var flags = dv.getUint8(0), o = 1;
+    s.speed = dv.getUint16(o, true) / 256 * 3.6; o += 3;
+    if (flags & 1) o += 2;
+    if (flags & 2) { deviceDist = true; s.dist = dv.getUint32(o, true) / 10; o += 4; }
     ensureStarted();
     render();
   }
@@ -332,29 +905,23 @@
     return parts.join(': ');
   }
 
-  function parseRsc(dv) {
-    var flags = dv.getUint8(0), o = 1;
-    s.speed = dv.getUint16(o, true) / 256 * 3.6; o += 3;
-    if (flags & 1) o += 2;
-    if (flags & 2) { deviceDist = true; s.dist = dv.getUint32(o, true) / 10; o += 4; }
-    ensureStarted();
-    render();
-  }
-
   async function connect(kind) {
-    if (!navigator.bluetooth) { $('btWarn').hidden = false; return; }
+    if (!navigator.bluetooth) { $('btWarn').hidden = false; setMsg('Bluetooth ist in diesem Browser nicht verfügbar.'); return; }
     stopDemo();
-    $('hint').textContent = 'Suche läuft … Wähle das Gerät in der Liste aus.';
-    var step = 'Gerätesuche';
+    connecting = true; refreshStatus();
+    setMsg('Suche läuft … Wähle das Gerät in der Liste aus.');
+    var step = 'Gerätesuche', ok = false;
     try {
       var opts = kind === 'tread'
         ? { acceptAllDevices: true, optionalServices: OPT }
         : { filters: [{ services: [SVC.hr] }] };
       var dev = await navigator.bluetooth.requestDevice(opts);
       var name = dev.name || 'Gerät';
-      setStatus('off', 'Verbinde …');
-      $('hint').textContent = 'Verbinde mit "' + name + '" …';
-      dev.addEventListener('gattserverdisconnected', function () { setStatus('off', 'Verbindung getrennt'); });
+      setMsg('Verbinde mit "' + name + '" …');
+      dev.addEventListener('gattserverdisconnected', function () {
+        if (kind === 'tread') { connT = false; s.speed = 0; } else { connH = false; }
+        refreshStatus(); render(); setMsg('Verbindung zu "' + name + '" getrennt.');
+      });
       step = 'Verbindung';
       var srv = await dev.gatt.connect();
       var ch = null, mode = '';
@@ -362,70 +929,153 @@
         step = 'Dienste lesen';
         var svc = null;
         try { svc = await srv.getPrimaryService(SVC.ftms); ch = await svc.getCharacteristic(U('2acd')); mode = 'ftms'; } catch (e1) { ch = null; }
-        if (!ch) {
-          try { svc = await srv.getPrimaryService(SVC.rsc); ch = await svc.getCharacteristic(U('2a53')); mode = 'rsc'; } catch (e2) { ch = null; }
-        }
+        if (!ch) { try { svc = await srv.getPrimaryService(SVC.rsc); ch = await svc.getCharacteristic(U('2a53')); mode = 'rsc'; } catch (e2) { ch = null; } }
         if (!ch) {
           var found = [];
           try { var all = await srv.getPrimaryServices(); found = all.map(function (x) { return shortUuid(x.uuid); }); } catch (e3) {}
-          setStatus('off', 'Verbunden, aber keine Laufdaten');
-          $('hint').textContent = 'Mit "' + name + '" verbunden, aber es gibt keine lesbaren Laufdaten. Gefundene Dienste: ' + (found.length ? found.join(', ') : 'keine') + '. Probiere ein anderes Gerät aus der Liste oder schicke mir diese Zeile.';
+          setMsg('Mit "' + name + '" verbunden, aber es gibt keine lesbaren Laufdaten. Gefundene Dienste: ' + (found.length ? found.join(', ') : 'keine') + '. Probiere ein anderes Gerät aus der Liste oder schicke mir diese Zeile.');
           return;
         }
         step = 'Daten abonnieren';
-        ch.addEventListener('characteristicvaluechanged', function (e) {
-          if (mode === 'ftms') parseTreadmill(e.target.value); else parseRsc(e.target.value);
-        });
+        ch.addEventListener('characteristicvaluechanged', function (e) { if (mode === 'ftms') parseTreadmill(e.target.value); else parseRsc(e.target.value); });
         await ch.startNotifications();
-        setStatus('live', 'Laufband: ' + name);
-        $('hint').textContent = 'Verbunden mit "' + name + '" (' + (mode === 'ftms' ? 'FTMS' : 'Lauf-Sensor') + '). Die Werte erscheinen, sobald das Laufband läuft.';
+        connT = true; ok = true;
+        setMsg('Verbunden mit "' + name + '" (' + (mode === 'ftms' ? 'FTMS' : 'Lauf-Sensor') + ').');
       } else {
         step = 'Pulsdienst';
         var hs = await srv.getPrimaryService(SVC.hr);
         ch = await hs.getCharacteristic(U('2a37'));
         ch.addEventListener('characteristicvaluechanged', function (e) { parseHr(e.target.value); });
         await ch.startNotifications();
-        setStatus('live', 'Pulsgurt: ' + name);
-        $('hint').textContent = 'Pulsgurt verbunden.';
+        connH = true; ok = true;
+        setMsg('Pulsgurt "' + name + '" verbunden.');
       }
     } catch (err) {
-      setStatus('off', 'Nicht verbunden');
-      if (err && err.name === 'NotFoundError' && step === 'Gerätesuche') {
-        $('hint').textContent = 'Keine Auswahl getroffen oder kein Gerät gefunden. Schließe Zwift ganz und tippe erneut.';
-      } else {
-        $('hint').textContent = 'Fehler bei "' + step + '": ' + errText(err) + '. Schließe Zwift und andere Apps ganz und versuche es erneut.';
-      }
+      if (err && err.name === 'NotFoundError' && step === 'Gerätesuche') setMsg('Keine Auswahl getroffen oder kein Gerät gefunden. Schließe Zwift ganz und tippe erneut.');
+      else setMsg('Fehler bei "' + step + '": ' + errText(err) + '. Schließe Zwift und andere Apps ganz und versuche es erneut.');
+    } finally {
+      connecting = false; refreshStatus();
     }
+    if (ok) setTimeout(closeSheet, 900);
   }
   $('btnTread').addEventListener('click', function () { connect('tread'); });
   $('btnHr').addEventListener('click', function () { connect('hr'); });
   if (!navigator.bluetooth) $('btWarn').hidden = false;
 
-  // ---- Demo ----
-  function stopDemo() {
-    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; $('btnDemo').textContent = 'Demo starten'; }
+  // ---- Runden ----
+  var lap = { run: false, n: 0, t0: 0, d0: 0, hrSum: 0, hrN: 0, hrMax: 0 }, laps = [];
+  function setTx(id, v, asHtml) {
+    var e = $(id);
+    if (e._v === v) return;
+    e._v = v;
+    if (asHtml) e.innerHTML = v; else e.textContent = v;
   }
-  function startDemo() {
-    if (demoTimer) { stopDemo(); setStatus('off', 'Nicht verbunden'); return; }
-    s = { speed: 0, incline: 0, dist: 0, time: 0, hr: 96, kcal: 0 };
-    hist = []; deviceTime = false; deviceDist = false; hrFromStrap = true;
-    startedAt = Date.now(); lastTick = Date.now();
-    setStatus('demo', 'Demo-Modus');
-    $('btnDemo').textContent = 'Demo beenden';
-    var n = 0;
-    demoTimer = setInterval(function () {
-      n++;
-      var target = n < 10 ? n * 1.4 : (Math.floor(n / 40) % 2 ? 15.5 : 12.8);
-      s.speed += (target - s.speed) * 0.3;
-      s.incline = n > 20 ? 1.0 + (Math.floor(n / 60) % 3) : 0;
-      var hrTarget = 96 + s.speed * 5.2 + Math.min(n / 30, 8);
-      s.hr += (hrTarget - s.hr) * 0.08 + (Math.random() - 0.5);
-      s.kcal += s.speed * 0.0185;
-    }, 1000);
+  function fmtLapHtml(sec) {
+    var m = Math.floor(sec / 60), r = sec - m * 60, whole = Math.floor(r), tenth = Math.floor((r - whole) * 10);
+    return m + ':' + pad2(whole) + '<small>,' + tenth + '</small>';
   }
-  $('btnDemo').addEventListener('click', startDemo);
+  function fmtLapTxt(sec) {
+    var m = Math.floor(sec / 60), r = sec - m * 60, whole = Math.floor(r), tenth = Math.floor((r - whole) * 10);
+    return m + ':' + pad2(whole) + ',' + tenth;
+  }
+  function fmtDist(m) { return m < 1000 ? Math.round(m) + ' m' : dec(m / 1000, 2) + ' km'; }
+  function startLap(now) { lap.n++; lap.t0 = now; lap.d0 = s.dist; lap.hrSum = 0; lap.hrN = 0; lap.hrMax = 0; }
+  function finishLap(now) {
+    var t = (now - lap.t0) / 1000, d = Math.max(0, s.dist - lap.d0);
+    laps.unshift({ n: lap.n, t: t, d: d, p: d >= 20 ? t / (d / 1000) : null, hr: lap.hrN > 0 ? lap.hrSum / lap.hrN : null });
+  }
+  function lapPress() {
+    var now = Date.now();
+    if (!lap.run) { lap.run = true; startLap(now); }
+    else { finishLap(now); startLap(now); }
+    renderLapList(); renderLaps();
+  }
+  function lapStop() {
+    if (!lap.run) return;
+    finishLap(Date.now()); lap.run = false;
+    renderLapList(); renderLaps();
+  }
+  function lapClear() {
+    if (lap.run) return;
+    laps = []; lap.n = 0;
+    renderLapList(); renderLaps();
+  }
+  function renderLaps() {
+    var run = lap.run, t = run ? (Date.now() - lap.t0) / 1000 : 0, d = run ? Math.max(0, s.dist - lap.d0) : 0;
+    setTx('lTime', fmtLapHtml(t), true);
+    setTx('lDist', fmtDist(d));
+    var p = run && d >= 20 && t >= 3 ? t / (d / 1000) : null;
+    setTx('lPace', p ? fmtSec(p) : '--:--');
+    var zp = p ? paceZone(p) : 0;
+    $('lPace').style.color = zp >= 1 ? 'var(--p' + zp + ')' : '';
+    setTx('lNow', 'jetzt ' + (s.speed >= 2 ? fmtSec(3600 / s.speed) : '--:--'));
+    var hasHr = s.hr !== null && s.hr > 0;
+    setTx('lHr', hasHr ? String(Math.round(s.hr)) : '--');
+    var zh = hasHr ? hrZone(s.hr) : 0;
+    $('lHr').style.color = zh >= 1 ? 'var(--h' + zh + ')' : '';
+    setTx('lLab', run ? 'Runde ' + lap.n : (laps.length ? 'Beendet · ' + laps.length + (laps.length === 1 ? ' Runde' : ' Runden') : 'Bereit'));
+    setTx('lapBtn', run ? 'Runde' : 'Start');
+    $('lapStop').hidden = !run;
+    $('lapClear').hidden = run || !laps.length;
+  }
+  function renderLapList() {
+    var el = $('lapList'), html = '', i;
+    if (!laps.length) {
+      html = '<p class="empty">Tippe auf Start. Jede Runde erscheint hier mit Zeit, Distanz, Pace und Puls.</p>';
+    } else {
+      var best = -1, bp = Infinity;
+      if (laps.length > 1) { for (i = 0; i < laps.length; i++) { if (laps[i].p !== null && laps[i].p < bp) { bp = laps[i].p; best = i; } } }
+      for (i = 0; i < laps.length; i++) {
+        var x = laps[i], z = x.p ? paceZone(x.p) : 0;
+        var chip = z >= 1 ? '<i class="zc" style="background:var(--p' + z + ')">' + PACE_LET[z] + '</i>' : '';
+        html += '<div class="lrow' + (i === best ? ' best' : '') + '"><span class="ln">' + x.n + '</span><span class="lt">' + fmtLapTxt(x.t) + '</span><span class="ld">' + fmtDist(x.d) + '</span><span class="lp">' + (x.p ? fmtSec(x.p) : '--') + chip + '</span><span class="lh">' + (x.hr ? Math.round(x.hr) : '--') + '</span></div>';
+      }
+    }
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  }
+  $('lapBtn').addEventListener('click', lapPress);
+  $('lapStop').addEventListener('click', lapStop);
+  $('lapClear').addEventListener('click', lapClear);
 
-  buildZones();
-  render();
+  // ---- Reset und Demo ----
+  function resetSession() {
+    stopDemo();
+    s = { speed: 0, incline: 0, dist: 0, time: 0, hr: null, kcal: 0, elev: 0 };
+    hist = []; hrSum = 0; hrN = 0; hrPeak = 0; zoneSec = [0, 0, 0, 0, 0, 0]; paceZoneSec = [0, 0, 0, 0, 0, 0];
+    lap.run = false; lap.n = 0; laps = [];
+    startedAt = null; lastTick = null; hrFromStrap = false;
+    deviceTime = false; deviceDist = false; deviceElev = false;
+    render(); drawTrends(); renderLapList(); renderLaps(); refreshStatus();
+  }
+  $('btnReset').addEventListener('click', resetSession);
+
+  var demoN = 0;
+  function demoStep() {
+    demoN++;
+    var target = demoN < 1440 ? 12.6 + 0.45 * Math.sin(demoN / 70) : (Math.floor((demoN - 1440) / 25) % 2 === 0 ? 15.8 : 12.6);
+    s.speed += (target - s.speed) * 0.35;
+    s.incline = (demoN > 30 && Math.floor(demoN / 60) % 2 === 0) ? 1.0 : 0.0;
+    var hrT = 40 + s.speed * 7.5 + Math.min(demoN * 0.012, 22);
+    s.hr = s.hr ? s.hr + (hrT - s.hr) * 0.12 + (Math.random() - 0.5) * 0.8 : hrT;
+    s.kcal += s.speed * 0.0185;
+  }
+  function stopDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; refreshStatus(); } }
+  function toggleDemo() {
+    if (demoTimer) { stopDemo(); return; }
+    resetSession();
+    hrFromStrap = true; demoN = 0;
+    var now = Date.now(), PRE = 1440;
+    for (var i = PRE; i > 0; i--) { demoStep(); advance(1, now - i * 1000); }
+    startedAt = now; lastTick = now;
+    demoTimer = setInterval(demoStep, 1000);
+    refreshStatus(); render(); drawTrends(); closeSheet();
+  }
+  $('btnDemo').addEventListener('click', toggleDemo);
+
+  // ---- Start ----
+  buildPace(); buildHr(); refreshStatus(); render(); drawTrends(); renderLapList(); renderLaps();
+  requestAnimationFrame(frame);
 })();
 </script>
+</body>
+</html>
