@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 <title>Laufband Live</title>
-<meta name="claude:search" content="Live-Anzeige für ein Bluetooth-Laufband auf dem iPhone. Die erste Seite zeigt eine runde Anzeige mit Pace oben und Puls unten sowie Kacheln. Die zweite Seite wertet den Lauf aus mit Pulsdrift, Kilometer-Splits und Zonen. Die dritte Seite ist eine Rundenstoppuhr für Intervalle mit Splitliste. Hell und dunkel, mit Demo-Modus.">
+<meta name="claude:search" content="Live-Anzeige für ein Bluetooth-Laufband auf dem iPhone. Die erste Seite zeigt eine runde Anzeige mit Pace oben und Puls unten sowie Kacheln. Die zweite Seite wertet den Lauf aus mit Pulsdrift, Kilometer-Splits und Zonen. Die dritte Seite ist eine Rundenstoppuhr für Intervalle mit Splitliste. Zeigt außerdem Temperatur und Luftfeuchte eines Govee-Thermometers. Hell und dunkel, mit Demo-Modus.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
   /* Layout: Kopfzeile, Pager mit zwei Seiten (Live, Verlauf), Tab-Leiste. Live: ein Rund-Messer (oben Pace, unten Puls) füllt den freien Platz, darunter fünf Kacheln. */
@@ -162,6 +162,13 @@
   .row .zn { display: flex; align-items: center; }
   input[type="number"] { width: 80px; min-height: 34px; border-radius: 10px; border: 0; background: var(--surface2); font: 600 16px var(--num); text-align: right; padding: 0 10px; }
   .foot { margin: 2px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+  /* Raumklima */
+  .climate { flex: none; display: flex; justify-content: center; align-items: center; gap: 8px; font: 600 13px/1 var(--num); font-variant-numeric: tabular-nums; color: var(--fg); padding-top: 2px; }
+  .climate .cll { color: var(--muted); font: 600 11px/1 var(--font); letter-spacing: .07em; text-transform: uppercase; }
+  .climate .sep { width: 3px; height: 3px; border-radius: 50%; background: var(--muted); }
+  .climate .cls { color: var(--muted); font: 500 11px/1 var(--font); }
+  .climate.stale { opacity: .6; }
+
   /* Analyse */
   .vhead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
   .vhead #winSeg { align-self: center; }
@@ -222,7 +229,7 @@
 
 <div id="app">
   <header class="top gx">
-    <span class="ver" id="ver">Version 6</span>
+    <span class="ver" id="ver">Version 7</span>
     <div class="top-r">
       <button class="pill" id="statusBtn" data-state="off" aria-haspopup="dialog"><span class="dot"></span><span class="ptx" id="statusText">Verbinden</span></button>
       <button class="icon" id="gearBtn" aria-label="Einstellungen und Verbindung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
@@ -231,6 +238,7 @@
 
   <div class="pager" id="pager">
     <section class="page gx" id="pLive" aria-label="Live">
+      <div class="climate" id="climate" hidden><span class="cll">Raum</span><span id="clT">--</span><span class="sep"></span><span id="clH">--</span><span class="cls" id="clS"></span></div>
       <div class="gauge">
         <svg id="gauge" viewBox="0 0 360 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Pace oben, Puls unten">
           <circle class="disc" cx="180" cy="190" r="178"/>
@@ -314,6 +322,7 @@
     <div class="warn" id="btWarn" hidden>Bluetooth steht in diesem Browser nicht zur Verfügung. Öffne die Seite in Bluefy oder nutze den Demo-Modus.</div>
     <button class="btn primary" id="btnTread">Laufband verbinden</button>
     <button class="btn" id="btnHr">Pulsgurt verbinden</button>
+    <button class="btn" id="btnTh">Thermometer verbinden</button>
     <button class="btn" id="btnDemo">Demo starten</button>
     <p class="msg" id="msg">Schließe vorher Zwift und andere Apps ganz. Tippe auf Laufband verbinden und wähle das Laufband aus der Liste.</p>
     <div class="grp">
@@ -329,7 +338,7 @@
       <div class="row"><span class="zn"><span class="zdot" style="background:var(--p4)">I</span><span class="rl">Interval</span></span><span class="rv">3:48 /km</span></div>
       <div class="row"><span class="zn"><span class="zdot" style="background:var(--p5)">R</span><span class="rl">Repetition</span></span><span class="rv">85 s / 400 m</span></div>
     </div>
-    <p class="foot" id="foot">Laufband Live · Version 6</p>
+    <p class="foot" id="foot">Laufband Live · Version 7</p>
   </div>
 </div>
 
@@ -1037,6 +1046,86 @@
   $('lapStop').addEventListener('click', lapStop);
   $('lapClear').addEventListener('click', lapClear);
 
+  // ---- Raumklima (Govee, per Bluetooth-Werbepakete) ----
+  var climate = null, thSeen = { n: 0, hex: '' }, thTimer = null;
+  function goveeA(dv, off) {
+    if (dv.byteLength < off + 4) return null;
+    var v = (dv.getUint8(off) << 16) | (dv.getUint8(off + 1) << 8) | dv.getUint8(off + 2);
+    var neg = (v & 0x800000) !== 0, x = v & 0x7FFFFF;
+    var t = Math.floor(x / 1000) / 10;
+    return { t: neg ? -t : t, h: (x % 1000) / 10, b: dv.getUint8(off + 3) & 0x7F };
+  }
+  function goveeB(dv) {
+    if (dv.byteLength < 6) return null;
+    return { t: dv.getInt16(1, true) / 100, h: dv.getUint16(3, true) / 100, b: dv.getUint8(5) };
+  }
+  function decodeGovee(map) {
+    var res = null;
+    map.forEach(function (dv) {
+      if (res) return;
+      var cands = dv.byteLength >= 7
+        ? [function () { return goveeB(dv); }, function () { return goveeA(dv, 1); }, function () { return goveeA(dv, 2); }]
+        : [function () { return goveeA(dv, 1); }, function () { return goveeA(dv, 2); }, function () { return goveeB(dv); }];
+      for (var i = 0; i < cands.length && !res; i++) {
+        var r = cands[i]();
+        if (r && r.t > -40 && r.t < 80 && r.h >= 0 && r.h <= 100) res = r;
+      }
+    });
+    return res;
+  }
+  function hexOf(dv) {
+    var out = [];
+    for (var i = 0; i < dv.byteLength; i++) out.push(pad2(dv.getUint8(i).toString(16)));
+    return out.join(' ');
+  }
+  function renderClimate() {
+    var el = $('climate');
+    if (!climate) { el.hidden = true; return; }
+    var old = (Date.now() - climate.ts) / 1000 > 300;
+    el.hidden = false;
+    el.className = 'climate' + (old ? ' stale' : '');
+    $('clT').textContent = dec(climate.t, 1) + ' °C';
+    $('clH').textContent = Math.round(climate.h) + ' % rF';
+    $('clS').textContent = old ? 'veraltet' : '';
+  }
+  setInterval(renderClimate, 15000);
+
+  async function connectThermo() {
+    if (!navigator.bluetooth) { $('btWarn').hidden = false; setMsg('Bluetooth ist in diesem Browser nicht verfügbar.'); return; }
+    setMsg('Suche läuft … Wähle das Govee-Thermometer in der Liste aus. Der Name beginnt oft mit GVH oder Govee.');
+    var step = 'Gerätesuche';
+    try {
+      var dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalManufacturerData: [0xEC88, 0x0001] });
+      var name = dev.name || 'Gerät';
+      if (typeof dev.watchAdvertisements !== 'function') {
+        setMsg('"' + name + '" gefunden. Dieser Browser kann aber keine Bluetooth-Werbepakete lesen, und Govee-Thermometer senden ihre Werte nur auf diesem Weg.');
+        return;
+      }
+      step = 'Werbepakete';
+      thSeen = { n: 0, hex: '' };
+      var first = true;
+      dev.addEventListener('advertisementreceived', function (ev) {
+        thSeen.n++;
+        try { ev.manufacturerData.forEach(function (dv, k) { thSeen.hex = k.toString(16).toUpperCase() + ': ' + hexOf(dv); }); } catch (e) {}
+        var r = decodeGovee(ev.manufacturerData);
+        if (!r) return;
+        climate = { t: r.t, h: r.h, b: r.b, ts: Date.now() };
+        renderClimate();
+        if (first) { first = false; setMsg('Thermometer "' + name + '" verbunden, Batterie ' + r.b + ' %.'); setTimeout(closeSheet, 900); }
+      });
+      await dev.watchAdvertisements();
+      setMsg('"' + name + '" wird beobachtet. Der erste Wert kommt meist nach wenigen Sekunden.');
+      if (thTimer) clearTimeout(thTimer);
+      thTimer = setTimeout(function () {
+        if (!climate || climate.demo) setMsg('Noch keine Messwerte von "' + name + '". Empfangene Signale: ' + thSeen.n + (thSeen.hex ? '. Letzte Daten ' + thSeen.hex : '') + '. Schick mir diese Zeile, falls es so bleibt.');
+      }, 15000);
+    } catch (err) {
+      if (err && err.name === 'NotFoundError' && step === 'Gerätesuche') setMsg('Keine Auswahl getroffen oder kein Gerät gefunden.');
+      else setMsg('Fehler bei "' + step + '": ' + errText(err) + '.');
+    }
+  }
+  $('btnTh').addEventListener('click', connectThermo);
+
   // ---- Reset und Demo ----
   function resetSession() {
     stopDemo();
@@ -1059,7 +1148,7 @@
     s.hr = s.hr ? s.hr + (hrT - s.hr) * 0.12 + (Math.random() - 0.5) * 0.8 : hrT;
     s.kcal += s.speed * 0.0185;
   }
-  function stopDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; refreshStatus(); } }
+  function stopDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; if (climate && climate.demo) { climate = null; renderClimate(); } refreshStatus(); } }
   function toggleDemo() {
     if (demoTimer) { stopDemo(); return; }
     resetSession();
@@ -1067,6 +1156,7 @@
     var now = Date.now(), PRE = 1440;
     for (var i = PRE; i > 0; i--) { demoStep(); advance(1, now - i * 1000); }
     startedAt = now; lastTick = now;
+    if (!climate) { climate = { t: 21.4, h: 48, b: 100, ts: Date.now(), demo: true }; renderClimate(); }
     demoTimer = setInterval(demoStep, 1000);
     refreshStatus(); render(); drawTrends(); closeSheet();
   }
