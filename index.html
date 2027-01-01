@@ -169,6 +169,18 @@
   .climate .cls { color: var(--muted); font: 500 11px/1 var(--font); }
   .climate.stale { opacity: .6; }
 
+  /* Steuerung */
+  .sh-body > * { flex-shrink: 0; }
+  .ctl { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+  .ctl .cr { display: flex; align-items: center; gap: 6px; }
+  .ctl .cr .btn.small { flex: 1; min-height: 44px; font-size: 16px; padding: 0 4px; font-variant-numeric: tabular-nums; }
+  .ctl .cv { flex: 0 0 104px; text-align: center; font: 700 20px/1.1 var(--num); font-variant-numeric: tabular-nums; }
+  .ctl .cv small { display: block; font: 500 11px/1.2 var(--font); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+  .ctl .cs { font-size: 12px; color: var(--muted); margin: 0; }
+  .ctl .btn.go { background: var(--accent); color: var(--accent-fg); }
+  .ctl .btn.arm { background: #ff9f0a; color: #000; }
+  .ctl .btn.stop { background: #ff453a; color: #fff; }
+  .ctl .btn[disabled] { opacity: .4; }
   /* Analyse */
   .vhead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
   .vhead #winSeg { align-self: center; }
@@ -229,7 +241,7 @@
 
 <div id="app">
   <header class="top gx">
-    <span class="ver" id="ver">Version 7</span>
+    <span class="ver" id="ver">Version 8</span>
     <div class="top-r">
       <button class="pill" id="statusBtn" data-state="off" aria-haspopup="dialog"><span class="dot"></span><span class="ptx" id="statusText">Verbinden</span></button>
       <button class="icon" id="gearBtn" aria-label="Einstellungen und Verbindung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
@@ -320,9 +332,19 @@
   <div class="sh-head gx"><h2 id="shTitle">Verbindung</h2><button class="icon" id="shClose" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sh-body gx">
     <div class="warn" id="btWarn" hidden>Bluetooth steht in diesem Browser nicht zur Verfügung. Öffne die Seite in Bluefy oder nutze den Demo-Modus.</div>
+    <div class="grp" id="ctlGrp" hidden>
+      <div class="ctl">
+        <span class="rl">Laufband steuern</span>
+        <div class="cr"><button class="btn small" data-sp="-0.5">−0,5</button><button class="btn small" data-sp="-0.1">−0,1</button><div class="cv"><span id="ctlSp">--</span><small>km/h Ziel</small></div><button class="btn small" data-sp="0.1">+0,1</button><button class="btn small" data-sp="0.5">+0,5</button></div>
+        <div class="cr"><button class="btn small" data-inc="-0.5">−0,5</button><button class="btn small" data-inc="-0.1">−0,1</button><div class="cv"><span id="ctlInc">--</span><small>% Steigung</small></div><button class="btn small" data-inc="0.1">+0,1</button><button class="btn small" data-inc="0.5">+0,5</button></div>
+        <div class="cr"><button class="btn small go" id="ctlStart">Start</button><button class="btn small" id="ctlPause">Pause</button><button class="btn small stop" id="ctlStop">Stopp</button></div>
+        <p class="cs" id="ctlMsg">Bereit.</p>
+      </div>
+    </div>
     <button class="btn primary" id="btnTread">Laufband verbinden</button>
     <button class="btn" id="btnHr">Pulsgurt verbinden</button>
     <button class="btn" id="btnTh">Thermometer verbinden</button>
+    <button class="btn small" id="btnThAll">Nicht gefunden? Alle Geräte zeigen</button>
     <button class="btn" id="btnDemo">Demo starten</button>
     <p class="msg" id="msg">Schließe vorher Zwift und andere Apps ganz. Tippe auf Laufband verbinden und wähle das Laufband aus der Liste.</p>
     <div class="grp">
@@ -338,7 +360,7 @@
       <div class="row"><span class="zn"><span class="zdot" style="background:var(--p4)">I</span><span class="rl">Interval</span></span><span class="rv">3:48 /km</span></div>
       <div class="row"><span class="zn"><span class="zdot" style="background:var(--p5)">R</span><span class="rl">Repetition</span></span><span class="rv">85 s / 400 m</span></div>
     </div>
-    <p class="foot" id="foot">Laufband Live · Version 7</p>
+    <p class="foot" id="foot">Laufband Live · Version 8</p>
   </div>
 </div>
 
@@ -486,6 +508,7 @@
     $('vKcal').textContent = Math.round(s.kcal);
     $('vInc').textContent = dec(s.incline, 1);
     $('vElev').textContent = Math.round(s.elev);
+    if (ctl.cp) ctlUI();
   }
 
   // ---- Verlauf ----
@@ -501,6 +524,7 @@
       }
     }
     if (s.speed >= 2) paceZoneSec[paceZone(3600 / s.speed)] += dt;
+    if (lap.run && s.speed > 0.3) lap.di += s.speed / 3.6 * dt;
     if (lap.run && s.hr > 0) { lap.hrSum += s.hr * dt; lap.hrN += dt; if (s.hr > lap.hrMax) lap.hrMax = s.hr; }
     hist.push({ t: ts, speed: s.speed, hr: s.hr, d: s.dist });
     if (hist.length > 14400) hist.shift();
@@ -842,6 +866,26 @@
     var p = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
     if (p !== activePage) { activePage = p; syncTabs(); if (p === 1) drawTrends(); if (p === 2) { renderLapList(); renderLaps(); } }
   }, { passive: true });
+
+  // Karten im Kreis wischen
+  (function () {
+    var x0 = 0, y0 = 0, edge = 0, on = false;
+    pager.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { on = false; return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; on = true;
+      var max = pager.scrollWidth - pager.clientWidth;
+      edge = pager.scrollLeft <= 2 ? -1 : (pager.scrollLeft >= max - 2 ? 1 : 0);
+    }, { passive: true });
+    pager.addEventListener('touchend', function (e) {
+      if (!on || !edge) return;
+      on = false;
+      var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      var n = pager.children.length;
+      if (edge === 1 && dx < 0) pager.scrollTo({ left: 0, behavior: 'smooth' });
+      else if (edge === -1 && dx > 0) pager.scrollTo({ left: (n - 1) * pager.clientWidth, behavior: 'smooth' });
+    }, { passive: true });
+  })();
   $('tabSeg').addEventListener('click', function (e) {
     var p = e.target.getAttribute && e.target.getAttribute('data-p');
     if (p === null || p === undefined) return;
@@ -928,7 +972,7 @@
       var name = dev.name || 'Gerät';
       setMsg('Verbinde mit "' + name + '" …');
       dev.addEventListener('gattserverdisconnected', function () {
-        if (kind === 'tread') { connT = false; s.speed = 0; } else { connH = false; }
+        if (kind === 'tread') { connT = false; s.speed = 0; ctl.cp = null; ctl.granted = false; ctlUI(); } else { connH = false; }
         refreshStatus(); render(); setMsg('Verbindung zu "' + name + '" getrennt.');
       });
       step = 'Verbindung';
@@ -950,6 +994,7 @@
         await ch.startNotifications();
         connT = true; ok = true;
         setMsg('Verbunden mit "' + name + '" (' + (mode === 'ftms' ? 'FTMS' : 'Lauf-Sensor') + ').');
+        if (mode === 'ftms') { try { await ctlSetup(svc); } catch (ec) {} }
       } else {
         step = 'Pulsdienst';
         var hs = await srv.getPrimaryService(SVC.hr);
@@ -965,14 +1010,122 @@
     } finally {
       connecting = false; refreshStatus();
     }
-    if (ok) setTimeout(closeSheet, 900);
+    if (ok && !(kind === 'tread' && ctl.cp)) setTimeout(closeSheet, 900);
   }
   $('btnTread').addEventListener('click', function () { connect('tread'); });
   $('btnHr').addEventListener('click', function () { connect('hr'); });
   if (!navigator.bluetooth) $('btWarn').hidden = false;
 
+
+  // ---- Laufband steuern (FTMS Control Point) ----
+  var ctl = { cp: null, granted: false, minS: 1, maxS: 20, stS: 0.1, minI: 0, maxI: 15, stI: 0.1, tS: null, tI: null, wait: null, armT: null, canS: true, canI: true };
+  function cm(t) { $('ctlMsg').textContent = t; }
+  function ctlUI() {
+    $('ctlGrp').hidden = !ctl.cp;
+    if (!ctl.cp) return;
+    $('ctlSp').textContent = ctl.tS === null ? (s.speed > 0 ? dec(s.speed, 1) : '--') : dec(ctl.tS, 1);
+    $('ctlInc').textContent = ctl.tI === null ? dec(s.incline, 1) : dec(ctl.tI, 1);
+    var b = $('ctlGrp').querySelectorAll('[data-sp]'), i;
+    for (i = 0; i < b.length; i++) b[i].disabled = !ctl.canS;
+    b = $('ctlGrp').querySelectorAll('[data-inc]');
+    for (i = 0; i < b.length; i++) b[i].disabled = !ctl.canI;
+  }
+  var CODE = { 1: 'ok', 2: 'vom Laufband nicht unterstützt', 3: 'ungültiger Wert', 4: 'fehlgeschlagen', 5: 'nicht erlaubt' };
+  function onCp(e) {
+    var v = e.target.value;
+    if (v.byteLength >= 3 && v.getUint8(0) === 0x80 && ctl.wait && ctl.wait.op === v.getUint8(1)) {
+      var w = ctl.wait; ctl.wait = null; clearTimeout(w.t); w.res(v.getUint8(2));
+    }
+  }
+  function cpSend(bytes) {
+    return new Promise(function (res) {
+      var op = bytes[0];
+      ctl.wait = { op: op, res: res, t: setTimeout(function () { ctl.wait = null; res(0); }, 4000) };
+      var u = new Uint8Array(bytes);
+      var p = ctl.cp.writeValueWithResponse ? ctl.cp.writeValueWithResponse(u) : ctl.cp.writeValue(u);
+      p.catch(function (err) { if (ctl.wait) { clearTimeout(ctl.wait.t); ctl.wait = null; } cm('Senden fehlgeschlagen: ' + errText(err)); res(-1); });
+    });
+  }
+  async function cpCmd(bytes, label) {
+    if (!ctl.cp) return false;
+    if (!ctl.granted) {
+      var r0 = await cpSend([0x00]);
+      if (r0 !== 1) { cm('Laufband gibt die Steuerung nicht frei (' + (r0 === 0 ? 'keine Antwort' : CODE[r0] || r0) + ').'); return false; }
+      ctl.granted = true;
+    }
+    var r = await cpSend(bytes);
+    if (r === 1) { cm(label + ': ok'); return true; }
+    if (r === 5) ctl.granted = false;
+    cm(label + ': ' + (r === 0 ? 'keine Antwort vom Laufband' : (CODE[r] || 'Fehler ' + r)));
+    return false;
+  }
+  function clampTo(v, lo, hi, st) { v = Math.round(v / st) * st; return Math.min(hi, Math.max(lo, Math.round(v * 100) / 100)); }
+  async function ctlSpeed(d) {
+    var base = ctl.tS !== null ? ctl.tS : (s.speed > 0.3 ? s.speed : ctl.minS);
+    var nv = clampTo(base + d, ctl.minS, ctl.maxS, Math.min(ctl.stS, 0.1));
+    if (nv > 0 && nv !== ctl.tS) { ctl.tS = nv; ctlUI(); }
+    var n = Math.round(nv * 100);
+    await cpCmd([0x02, n & 255, (n >> 8) & 255], 'Tempo ' + dec(nv, 1));
+  }
+  async function ctlIncline(d) {
+    var base = ctl.tI !== null ? ctl.tI : s.incline;
+    var nv = clampTo(base + d, ctl.minI, ctl.maxI, 0.1);
+    ctl.tI = nv; ctlUI();
+    var n = Math.round(nv * 10);
+    await cpCmd([0x03, n & 255, (n >> 8) & 255], 'Steigung ' + dec(nv, 1));
+  }
+  function ctlInit() {
+    $('ctlGrp').addEventListener('click', function (e) {
+      var a = e.target.getAttribute && e.target.getAttribute('data-sp'), b = e.target.getAttribute && e.target.getAttribute('data-inc');
+      if (a !== null && a !== undefined) ctlSpeed(parseFloat(a));
+      else if (b !== null && b !== undefined) ctlIncline(parseFloat(b));
+    });
+    $('ctlStart').addEventListener('click', function () {
+      var bt = $('ctlStart');
+      if (!bt._arm) {
+        bt._arm = true; bt.textContent = 'Sicher starten?'; bt.className = 'btn small arm';
+        ctl.armT = setTimeout(function () { bt._arm = false; bt.textContent = 'Start'; bt.className = 'btn small go'; }, 3500);
+        cm('Das Band läuft nach dem Start an. Steh sicher und tippe noch einmal.');
+        return;
+      }
+      clearTimeout(ctl.armT); bt._arm = false; bt.textContent = 'Start'; bt.className = 'btn small go';
+      cpCmd([0x07], 'Start');
+    });
+    $('ctlPause').addEventListener('click', function () { cpCmd([0x08, 0x02], 'Pause'); });
+    $('ctlStop').addEventListener('click', function () { cpCmd([0x08, 0x01], 'Stopp'); });
+  }
+  ctlInit();
+  async function ctlSetup(svc) {
+    ctl.cp = null; ctl.granted = false; ctl.tS = null; ctl.tI = null;
+    var note = '';
+    try {
+      var cp = await svc.getCharacteristic(U('2ad9'));
+      cp.addEventListener('characteristicvaluechanged', onCp);
+      await cp.startNotifications();
+      ctl.cp = cp;
+    } catch (e) { cm('Keine Steuerung: ' + errText(e)); ctlUI(); return; }
+    try {
+      var sr = (await (await svc.getCharacteristic(U('2ad4'))).readValue());
+      ctl.minS = sr.getUint16(0, true) / 100; ctl.maxS = sr.getUint16(2, true) / 100; ctl.stS = sr.getUint16(4, true) / 100 || 0.1;
+      note += ' Tempo ' + dec(ctl.minS, 1) + '–' + dec(ctl.maxS, 1) + ' km/h.';
+    } catch (e) {}
+    try {
+      var ir = (await (await svc.getCharacteristic(U('2ad5'))).readValue());
+      ctl.minI = ir.getInt16(0, true) / 10; ctl.maxI = ir.getInt16(2, true) / 10; ctl.stI = ir.getUint16(4, true) / 10 || 0.1;
+      note += ' Steigung ' + dec(ctl.minI, 1) + '–' + dec(ctl.maxI, 1) + ' %.';
+    } catch (e) {}
+    try {
+      var ft = (await (await svc.getCharacteristic(U('2acc'))).readValue());
+      var tf = ft.getUint32(4, true);
+      ctl.canS = !!(tf & 1); ctl.canI = !!(tf & 2);
+      note += ' Unterstützt: ' + (ctl.canS ? 'Tempo' : '') + (ctl.canS && ctl.canI ? ', ' : '') + (ctl.canI ? 'Steigung' : '') + (!ctl.canS && !ctl.canI ? 'kein Tempo/Steigung' : '') + '.';
+    } catch (e) {}
+    cm('Steuerung verfügbar.' + note);
+    ctlUI();
+  }
+
   // ---- Runden ----
-  var lap = { run: false, n: 0, t0: 0, d0: 0, hrSum: 0, hrN: 0, hrMax: 0 }, laps = [];
+  var lap = { run: false, n: 0, t0: 0, d0: 0, di: 0, hrSum: 0, hrN: 0, hrMax: 0 }, laps = [];
   function setTx(id, v, asHtml) {
     var e = $(id);
     if (e._v === v) return;
@@ -988,9 +1141,9 @@
     return m + ':' + pad2(whole) + ',' + tenth;
   }
   function fmtDist(m) { return m < 1000 ? Math.round(m) + ' m' : dec(m / 1000, 2) + ' km'; }
-  function startLap(now) { lap.n++; lap.t0 = now; lap.d0 = s.dist; lap.hrSum = 0; lap.hrN = 0; lap.hrMax = 0; }
+  function startLap(now) { lap.n++; lap.t0 = now; lap.d0 = s.dist; lap.di = 0; lap.hrSum = 0; lap.hrN = 0; lap.hrMax = 0; }
   function finishLap(now) {
-    var t = (now - lap.t0) / 1000, d = Math.max(0, s.dist - lap.d0);
+    var t = (now - lap.t0) / 1000, d = lap.di;
     laps.unshift({ n: lap.n, t: t, d: d, p: d >= 20 ? t / (d / 1000) : null, hr: lap.hrN > 0 ? lap.hrSum / lap.hrN : null });
   }
   function lapPress() {
@@ -1010,10 +1163,10 @@
     renderLapList(); renderLaps();
   }
   function renderLaps() {
-    var run = lap.run, t = run ? (Date.now() - lap.t0) / 1000 : 0, d = run ? Math.max(0, s.dist - lap.d0) : 0;
+    var run = lap.run, t = run ? (Date.now() - lap.t0) / 1000 : 0, d = run ? lap.di : 0;
     setTx('lTime', fmtLapHtml(t), true);
     setTx('lDist', fmtDist(d));
-    var p = run && d >= 20 && t >= 3 ? t / (d / 1000) : null;
+    var p = run && d >= 25 && t >= 6 ? t / (d / 1000) : null;
     setTx('lPace', p ? fmtSec(p) : '--:--');
     var zp = p ? paceZone(p) : 0;
     $('lPace').style.color = zp >= 1 ? 'var(--p' + zp + ')' : '';
@@ -1090,12 +1243,24 @@
   }
   setInterval(renderClimate, 15000);
 
-  async function connectThermo() {
+  async function connectThermo(all) {
     if (!navigator.bluetooth) { $('btWarn').hidden = false; setMsg('Bluetooth ist in diesem Browser nicht verfügbar.'); return; }
-    setMsg('Suche läuft … Wähle das Govee-Thermometer in der Liste aus. Der Name beginnt oft mit GVH oder Govee.');
+    all = all === true;
+    setMsg(all ? 'Suche läuft … alle Geräte in Reichweite werden gelistet. Das Thermometer heißt meist GVH5075_xxxx oder Govee_H5xxx_xxxx.' : 'Suche läuft … es werden nur Govee-Geräte gelistet.');
     var step = 'Gerätesuche';
     try {
-      var dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalManufacturerData: [0xEC88, 0x0001] });
+      var dev = null;
+      if (all) {
+        dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalManufacturerData: [0xEC88, 0x0001] });
+      } else {
+        var byName = [{ namePrefix: 'GVH' }, { namePrefix: 'Govee' }, { namePrefix: 'ihoment' }, { namePrefix: 'GV' }, { namePrefix: 'Minger' }];
+        try {
+          dev = await navigator.bluetooth.requestDevice({ filters: byName.concat([{ manufacturerData: [{ companyIdentifier: 0xEC88 }] }]), optionalManufacturerData: [0xEC88, 0x0001] });
+        } catch (e0) {
+          if (e0 && e0.name === 'TypeError') dev = await navigator.bluetooth.requestDevice({ filters: byName, optionalManufacturerData: [0xEC88, 0x0001] });
+          else throw e0;
+        }
+      }
       var name = dev.name || 'Gerät';
       if (typeof dev.watchAdvertisements !== 'function') {
         setMsg('"' + name + '" gefunden. Dieser Browser kann aber keine Bluetooth-Werbepakete lesen, und Govee-Thermometer senden ihre Werte nur auf diesem Weg.');
@@ -1120,11 +1285,12 @@
         if (!climate || climate.demo) setMsg('Noch keine Messwerte von "' + name + '". Empfangene Signale: ' + thSeen.n + (thSeen.hex ? '. Letzte Daten ' + thSeen.hex : '') + '. Schick mir diese Zeile, falls es so bleibt.');
       }, 15000);
     } catch (err) {
-      if (err && err.name === 'NotFoundError' && step === 'Gerätesuche') setMsg('Keine Auswahl getroffen oder kein Gerät gefunden.');
+      if (err && err.name === 'NotFoundError' && step === 'Gerätesuche') setMsg('Kein Govee-Gerät gefunden oder nichts ausgewählt. Tippe auf "Alle Geräte anzeigen" und suche GVH oder Govee. Modell und die letzten vier Zeichen findest du in der Govee Home App unter Geräteeinstellungen.');
       else setMsg('Fehler bei "' + step + '": ' + errText(err) + '.');
     }
   }
-  $('btnTh').addEventListener('click', connectThermo);
+  $('btnTh').addEventListener('click', function () { connectThermo(false); });
+  $('btnThAll').addEventListener('click', function () { connectThermo(true); });
 
   // ---- Reset und Demo ----
   function resetSession() {
