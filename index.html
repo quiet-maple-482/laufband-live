@@ -241,7 +241,7 @@
 
 <div id="app">
   <header class="top gx">
-    <span class="ver" id="ver">Version 8</span>
+    <span class="ver" id="ver">Version 9</span>
     <div class="top-r">
       <button class="pill" id="statusBtn" data-state="off" aria-haspopup="dialog"><span class="dot"></span><span class="ptx" id="statusText">Verbinden</span></button>
       <button class="icon" id="gearBtn" aria-label="Einstellungen und Verbindung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
@@ -360,7 +360,7 @@
       <div class="row"><span class="zn"><span class="zdot" style="background:var(--p4)">I</span><span class="rl">Interval</span></span><span class="rv">3:48 /km</span></div>
       <div class="row"><span class="zn"><span class="zdot" style="background:var(--p5)">R</span><span class="rl">Repetition</span></span><span class="rv">85 s / 400 m</span></div>
     </div>
-    <p class="foot" id="foot">Laufband Live · Version 8</p>
+    <p class="foot" id="foot">Laufband Live · Version 9</p>
   </div>
 </div>
 
@@ -804,6 +804,7 @@
   function refreshStatus() {
     var st, tx;
     if (demoTimer) { st = 'demo'; tx = 'Demo'; }
+    else if ((want.tread && !connT) || (want.hr && !connH && rcBusy.hr)) { st = 'busy'; tx = want.tread && !connT ? 'Laufband neu …' : 'Puls neu …'; }
     else if (connT || connH) { st = 'live'; tx = (connT ? 'Laufband' : '') + (connT && connH ? ' + ' : '') + (connH ? 'Puls' : ''); }
     else if (connecting) { st = 'busy'; tx = 'Verbinde …'; }
     else { st = 'off'; tx = 'Verbinden'; }
@@ -945,6 +946,75 @@
     render();
   }
 
+
+  // ---- Verbindungswächter und automatisches Neuverbinden ----
+  var want = { tread: false, hr: false }, stale = { t: false, h: false }, rcBusy = { tread: false, hr: false };
+  var lastT = 0, lastH = 0, lastSpd = 0, tDev = null, hDev = null, tMode = 'ftms';
+  function onTreadVal(e) {
+    lastT = Date.now();
+    if (tMode === 'ftms') parseTreadmill(e.target.value); else parseRsc(e.target.value);
+    lastSpd = s.speed;
+    if (stale.t) { stale.t = false; refreshStatus(); }
+  }
+  function onHrVal(e) {
+    lastH = Date.now();
+    parseHr(e.target.value);
+    if (stale.h) { stale.h = false; refreshStatus(); }
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function subTread(dev) {
+    var srv = await dev.gatt.connect(), svc = null, ch = null, mode = '';
+    try { svc = await srv.getPrimaryService(SVC.ftms); ch = await svc.getCharacteristic(U('2acd')); mode = 'ftms'; } catch (e1) { ch = null; }
+    if (!ch) { try { svc = await srv.getPrimaryService(SVC.rsc); ch = await svc.getCharacteristic(U('2a53')); mode = 'rsc'; } catch (e2) { ch = null; } }
+    if (!ch) throw new Error('keine Laufdaten');
+    tMode = mode;
+    ch.addEventListener('characteristicvaluechanged', onTreadVal);
+    await ch.startNotifications();
+    connT = true; lastT = Date.now(); stale.t = false;
+    if (mode === 'ftms') { try { await ctlSetup(svc); } catch (ec) {} }
+  }
+  async function subHr(dev) {
+    var srv = await dev.gatt.connect();
+    var hs = await srv.getPrimaryService(SVC.hr);
+    var ch = await hs.getCharacteristic(U('2a37'));
+    ch.addEventListener('characteristicvaluechanged', onHrVal);
+    await ch.startNotifications();
+    connH = true; lastH = Date.now(); stale.h = false;
+  }
+  async function reconnect(kind) {
+    if (rcBusy[kind]) return;
+    var dev = kind === 'tread' ? tDev : hDev;
+    if (!dev) return;
+    rcBusy[kind] = true; refreshStatus();
+    var delay = 1200, label = kind === 'tread' ? 'Laufband' : 'Pulsgurt';
+    for (var i = 0; i < 40 && want[kind]; i++) {
+      try {
+        try { if (dev.gatt.connected) dev.gatt.disconnect(); } catch (e0) {}
+        await sleep(400);
+        setMsg(label + ': Verbindung verloren. Neuer Versuch ' + (i + 1) + ' …');
+        if (kind === 'tread') await subTread(dev); else await subHr(dev);
+        setMsg(label + ' wieder verbunden.');
+        break;
+      } catch (err) {
+        await sleep(delay); delay = Math.min(delay * 1.5, 8000);
+      }
+    }
+    rcBusy[kind] = false; refreshStatus();
+  }
+  function checkLinks() {
+    var now = Date.now(), limT = lastSpd > 0.3 ? 4000 : 20000;
+    if (want.tread && connT && !rcBusy.tread && lastT && now - lastT > limT) {
+      stale.t = true; s.speed = 0; lastSpd = 0; refreshStatus(); render();
+      connT = false; reconnect('tread');
+    }
+    if (want.hr && connH && !rcBusy.hr && lastH && now - lastH > 10000) {
+      stale.h = true; s.hr = null; hrFromStrap = false; refreshStatus(); render();
+      connH = false; reconnect('hr');
+    }
+  }
+  setInterval(checkLinks, 1000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(checkLinks, 300); });
+
   function U(n) { return '0000' + n + '-0000-1000-8000-00805f9b34fb'; }
   var SVC = { ftms: U('1826'), hr: U('180d'), rsc: U('1814') };
   var OPT = [U('1826'), U('180d'), U('1814'), U('1818'), U('1816'), U('180a'), U('180f')];
@@ -972,8 +1042,9 @@
       var name = dev.name || 'Gerät';
       setMsg('Verbinde mit "' + name + '" …');
       dev.addEventListener('gattserverdisconnected', function () {
-        if (kind === 'tread') { connT = false; s.speed = 0; ctl.cp = null; ctl.granted = false; ctlUI(); } else { connH = false; }
-        refreshStatus(); render(); setMsg('Verbindung zu "' + name + '" getrennt.');
+        if (kind === 'tread') { connT = false; s.speed = 0; ctl.cp = null; ctl.granted = false; ctlUI(); } else { connH = false; if (want.hr) hrFromStrap = false; }
+        refreshStatus(); render(); setMsg('Verbindung zu "' + name + '" getrennt. Ich verbinde automatisch neu.');
+        if (want[kind]) reconnect(kind);
       });
       step = 'Verbindung';
       var srv = await dev.gatt.connect();
@@ -990,18 +1061,20 @@
           return;
         }
         step = 'Daten abonnieren';
-        ch.addEventListener('characteristicvaluechanged', function (e) { if (mode === 'ftms') parseTreadmill(e.target.value); else parseRsc(e.target.value); });
+        tMode = mode; tDev = dev;
+        ch.addEventListener('characteristicvaluechanged', onTreadVal);
         await ch.startNotifications();
-        connT = true; ok = true;
+        connT = true; ok = true; want.tread = true; lastT = Date.now(); stale.t = false;
         setMsg('Verbunden mit "' + name + '" (' + (mode === 'ftms' ? 'FTMS' : 'Lauf-Sensor') + ').');
         if (mode === 'ftms') { try { await ctlSetup(svc); } catch (ec) {} }
       } else {
         step = 'Pulsdienst';
         var hs = await srv.getPrimaryService(SVC.hr);
         ch = await hs.getCharacteristic(U('2a37'));
-        ch.addEventListener('characteristicvaluechanged', function (e) { parseHr(e.target.value); });
+        hDev = dev;
+        ch.addEventListener('characteristicvaluechanged', onHrVal);
         await ch.startNotifications();
-        connH = true; ok = true;
+        connH = true; ok = true; want.hr = true; lastH = Date.now(); stale.h = false;
         setMsg('Pulsgurt "' + name + '" verbunden.');
       }
     } catch (err) {
